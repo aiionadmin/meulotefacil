@@ -51,11 +51,16 @@ export default function QuadroComprasPage() {
             return true;
           }
           if (to === "a_atender") {
-            if (!aprovarSolicitacao(cardId)) {
+            const r = aprovarSolicitacao(cardId);
+            if (!r.ok) {
               notify("Só em aprovação pode ser aprovada");
               return false;
             }
-            notify("Aprovada");
+            notify(
+              r.cotacao
+                ? `Aprovada · cotação ${r.cotacao.numero}`
+                : "Aprovada"
+            );
             return true;
           }
           notify("Use a lista SC para demais transições");

@@ -389,6 +389,10 @@ export async function upsertContaBancaria(
       ativa: c.ativa,
       bloqueio_ate: c.bloqueioAte ?? null,
       boleto: c.boleto ?? false,
+      agencia: c.agencia ?? null,
+      conta: c.contaNumero ?? null,
+      carteira: c.carteira ?? null,
+      convenio: c.convenio ?? null,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "id" }

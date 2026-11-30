@@ -270,6 +270,10 @@ export async function dualWriteConta(
       ativa: conta.ativa,
       bloqueio_ate: conta.bloqueioAte ?? null,
       boleto: conta.boleto ?? false,
+      agencia: conta.agencia ?? null,
+      conta: conta.contaNumero ?? null,
+      carteira: conta.carteira ?? null,
+      convenio: conta.convenio ?? null,
     } as never,
     { onConflict: "id" }
   );
@@ -409,6 +413,10 @@ export async function dualWriteSolicitacao(
           quantidade_cotada: it.quantidadeCotada,
           quantidade_comprada: it.quantidadeComprada,
           quantidade_recebida: it.quantidadeRecebida,
+          insumo_id: it.insumoId ? stableUuid(it.insumoId) : null,
+          budget_node_id: it.budgetNodeId
+            ? stableUuid(it.budgetNodeId)
+            : null,
           status: it.status,
           ordem: i,
         })) as never

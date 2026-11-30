@@ -63,7 +63,11 @@ type ComprasApi = {
     }[];
   }) => Solicitacao | null;
   enviarSolicitacao: (id: string) => boolean;
-  aprovarSolicitacao: (id: string) => boolean;
+  /** §5 — aprovar SC cria cotação com os mesmos itens. */
+  aprovarSolicitacao: (id: string) => {
+    ok: boolean;
+    cotacao?: Cotacao;
+  };
   recusarSolicitacao: (id: string, motivo: string) => boolean;
   marcarRecebimento: (scId: string, itemId: string, qtd: number) => boolean;
   /** E04 — comentários, arquivos e previsão. */
@@ -74,7 +78,11 @@ type ComprasApi = {
     requestId: string,
     fornecedores: { fornecedor: string; email?: string; telefone?: string }[]
   ) => Cotacao | null;
-  setVencedor: (cotacaoId: string, itemId: string, supplierId: string) => boolean;
+  setVencedor: (
+    cotacaoId: string,
+    itemId: string,
+    supplierId: string
+  ) => { ok: boolean; ordens?: OrdemCompra[] };
   setPrecoCotacao: (
     cotacaoId: string,
     itemId: string,
@@ -180,22 +188,72 @@ export function ComprasStoreProvider({ children }: { children: ReactNode }) {
       },
       aprovarSolicitacao: (id) => {
         const sc = state.solicitacoes.find((x) => x.id === id);
-        if (!sc || sc.status !== "em_aprovacao") return false;
+        if (!sc || sc.status !== "em_aprovacao") return { ok: false };
         const agora = todayIso();
-        const next = {
+        let next: Solicitacao = {
           ...sc,
-          status: "a_atender" as ScStatus,
+          status: "a_atender",
           aprovadoEm: agora,
           aprovadoPor: "Aprovador",
         };
+
+        // §5 — cria cotação sozinha com os mesmos itens
+        let cot: Cotacao | undefined;
+        const jaTemCot = state.cotacoes.some((c) => c.requestId === sc.id);
+        if (!jaTemCot && sc.itens.length) {
+          const n =
+            Math.max(
+              state.config.cotacaoNumeroInicial - 1,
+              ...state.cotacoes.map(
+                (c) => Number(c.numero.replace(/\D/g, "")) || 0
+              )
+            ) + 1;
+          const itens = sc.itens.map((it) => ({
+            id: uid("coti"),
+            requestItemId: it.id,
+            descricao: it.descricao,
+            unidade: it.unidade,
+            quantidade: it.quantidade,
+            valorOrcamento: 0,
+          }));
+          cot = {
+            id: uid("cot"),
+            numero: `COT-${n}`,
+            descricao: `Cotação · ${sc.descricao}`,
+            requestId: sc.id,
+            centro: sc.centro,
+            status: "em_aberto",
+            prioridade: sc.urgente,
+            necessidade: sc.necessidade,
+            solicitante: sc.solicitante,
+            criadoEm: agora,
+            itens,
+            fornecedores: [],
+            precos: [],
+            ordemIds: [],
+          };
+          next = {
+            ...next,
+            status: "em_andamento",
+            atendidoEm: agora,
+            atendidoPor: "Compras",
+            cotacaoIds: [...sc.cotacaoIds, cot.id],
+            itens: sc.itens.map((it) => ({
+              ...it,
+              quantidadeCotada: it.quantidade,
+              status: "em_cotacao",
+            })),
+          };
+        }
+
         setState((s) => ({
           ...s,
-          solicitacoes: s.solicitacoes.map((x) =>
-            x.id === id ? next : x
-          ),
+          solicitacoes: s.solicitacoes.map((x) => (x.id === id ? next : x)),
+          cotacoes: cot ? [cot, ...s.cotacoes] : s.cotacoes,
         }));
         void dualWriteSolicitacao(next);
-        return true;
+        if (cot) void dualWriteCotacao(cot);
+        return { ok: true, cotacao: cot };
       },
       recusarSolicitacao: (id, motivo) => {
         if (!motivo.trim()) return false;
@@ -289,40 +347,38 @@ export function ComprasStoreProvider({ children }: { children: ReactNode }) {
       },
       marcarRecebimento: (scId, itemId, qtd) => {
         if (qtd <= 0) return false;
+        const sc = state.solicitacoes.find((x) => x.id === scId);
+        if (!sc) return false;
+        const itens = sc.itens.map((it) => {
+          if (it.id !== itemId) return it;
+          const recebida = Math.min(
+            it.quantidade,
+            it.quantidadeRecebida + qtd
+          );
+          return {
+            ...it,
+            quantidadeRecebida: recebida,
+            status:
+              recebida >= it.quantidade ? "recebido" : "recebido_parcial",
+          };
+        });
+        const all = itens.every((it) => it.quantidadeRecebida >= it.quantidade);
+        const agora = todayIso();
+        const next: Solicitacao = {
+          ...sc,
+          itens,
+          status: all ? "concluida" : sc.status,
+          ...(all
+            ? { recebidoEm: agora, recebidoPor: sc.solicitante }
+            : {}),
+        };
         setState((s) => ({
           ...s,
-          solicitacoes: s.solicitacoes.map((sc) => {
-            if (sc.id !== scId) return sc;
-            const itens = sc.itens.map((it) => {
-              if (it.id !== itemId) return it;
-              const recebida = Math.min(
-                it.quantidade,
-                it.quantidadeRecebida + qtd
-              );
-              return {
-                ...it,
-                quantidadeRecebida: recebida,
-                status:
-                  recebida >= it.quantidade ? "recebido" : "recebido_parcial",
-              };
-            });
-            const all = itens.every(
-              (it) => it.quantidadeRecebida >= it.quantidade
-            );
-            const agora = todayIso();
-            return {
-              ...sc,
-              itens,
-              status: all ? ("concluida" as ScStatus) : sc.status,
-              ...(all
-                ? {
-                    recebidoEm: agora,
-                    recebidoPor: sc.solicitante,
-                  }
-                : {}),
-            };
-          }),
+          solicitacoes: s.solicitacoes.map((x) =>
+            x.id === scId ? next : x
+          ),
         }));
+        void dualWriteSolicitacao(next);
         return true;
       },
       criarCotacaoDeSc: (requestId, fornecedores) => {
@@ -331,7 +387,6 @@ export function ComprasStoreProvider({ children }: { children: ReactNode }) {
           return null;
         }
         if (sc.status === "recusada") return null;
-        if (fornecedores.length < 1) return null;
         const n =
           Math.max(
             state.config.cotacaoNumeroInicial - 1,
@@ -356,24 +411,27 @@ export function ComprasStoreProvider({ children }: { children: ReactNode }) {
           publicToken: uid("tok"),
           respondido: true,
         }));
-        const precos = itens.flatMap((it) =>
-          fors.map((f, idx) => ({
-            id: uid("pr"),
-            itemId: it.id,
-            supplierId: f.id,
-            precoUnitario: 50 + idx * 3 + Math.round(Math.random() * 5),
-            quantidadeCotada: it.quantidade,
-            prazoDias: 3 + idx,
-            vencedor: false,
-          }))
-        );
+        const precos =
+          fors.length === 0
+            ? []
+            : itens.flatMap((it) =>
+                fors.map((f, idx) => ({
+                  id: uid("pr"),
+                  itemId: it.id,
+                  supplierId: f.id,
+                  precoUnitario: 50 + idx * 3 + Math.round(Math.random() * 5),
+                  quantidadeCotada: it.quantidade,
+                  prazoDias: 3 + idx,
+                  vencedor: false,
+                }))
+              );
         const cot: Cotacao = {
           id: uid("cot"),
           numero: `COT-${n}`,
           descricao: `Cotação · ${sc.descricao}`,
           requestId: sc.id,
           centro: sc.centro,
-          status: "cotado",
+          status: fors.length ? "cotado" : "em_aberto",
           prioridade: sc.urgente,
           necessidade: sc.necessidade,
           solicitante: sc.solicitante,
@@ -408,7 +466,7 @@ export function ComprasStoreProvider({ children }: { children: ReactNode }) {
       },
       setVencedor: (cotacaoId, itemId, supplierId) => {
         const cot = state.cotacoes.find((c) => c.id === cotacaoId);
-        if (!cot) return false;
+        if (!cot) return { ok: false };
         const next: Cotacao = {
           ...cot,
           precos: cot.precos.map((p) =>
@@ -417,6 +475,100 @@ export function ComprasStoreProvider({ children }: { children: ReactNode }) {
               : p
           ),
         };
+        const allWon =
+          next.itens.length > 0 &&
+          next.itens.every((it) =>
+            next.precos.some((p) => p.itemId === it.id && p.vencedor)
+          );
+
+        // §5 — escolher vencedores → gera OC por fornecedor
+        if (allWon && next.ordemIds.length === 0) {
+          // gera inline com a cotação já atualizada (evita state stale)
+          const winners = next.precos.filter((p) => p.vencedor);
+          const bySupplier = new Map<string, typeof winners>();
+          for (const w of winners) {
+            const list = bySupplier.get(w.supplierId) ?? [];
+            list.push(w);
+            bySupplier.set(w.supplierId, list);
+          }
+          const created: OrdemCompra[] = [];
+          let nBase = Math.max(
+            state.config.ocNumeroInicial - 1,
+            ...state.ordens.map(
+              (o) => Number(o.numero.replace(/\D/g, "")) || 0
+            )
+          );
+          for (const [sid, ws] of bySupplier) {
+            const forn = next.fornecedores.find((f) => f.id === sid);
+            if (!forn) continue;
+            nBase += 1;
+            const itens = ws.map((w) => {
+              const item = next.itens.find((i) => i.id === w.itemId)!;
+              const valor =
+                Math.round(w.precoUnitario * w.quantidadeCotada * 100) / 100;
+              return {
+                id: uid("oci"),
+                quotationItemId: item.id,
+                descricao: item.descricao,
+                unidade: item.unidade,
+                quantidade: w.quantidadeCotada,
+                valorUnitario: w.precoUnitario,
+                valor,
+              };
+            });
+            const valor = itens.reduce((a, i) => a + i.valor, 0);
+            created.push({
+              id: uid("oc"),
+              numero: `OC-${nBase}`,
+              fornecedor: forn.fornecedor,
+              descricao: next.descricao,
+              centro: next.centro,
+              quotationId: next.id,
+              requestId: next.requestId,
+              valor,
+              frete: 0,
+              outrasDespesas: 0,
+              impostos: 0,
+              desconto: 0,
+              aprovacaoStatus: "aguardando_aprovacao",
+              compraStatus: "aguardando",
+              criadoEm: todayIso(),
+              itens,
+            });
+          }
+          if (created.length) {
+            const orderIds = created.map((o) => o.id);
+            const cotNext = {
+              ...next,
+              status: "finalizado" as CotacaoStatus,
+              ordemIds: [...next.ordemIds, ...orderIds],
+            };
+            setState((s) => ({
+              ...s,
+              ordens: [...created, ...s.ordens],
+              cotacoes: s.cotacoes.map((c) =>
+                c.id === cotacaoId ? cotNext : c
+              ),
+              solicitacoes: s.solicitacoes.map((sc) => {
+                if (sc.id !== next.requestId) return sc;
+                const nextSc = {
+                  ...sc,
+                  ordemIds: [...sc.ordemIds, ...orderIds],
+                  itens: sc.itens.map((it) => ({
+                    ...it,
+                    status: "em_compra",
+                  })),
+                };
+                void dualWriteSolicitacao(nextSc);
+                return nextSc;
+              }),
+            }));
+            void dualWriteCotacao(cotNext);
+            for (const o of created) void dualWriteOrdem(o);
+            return { ok: true, ordens: created };
+          }
+        }
+
         setState((s) => ({
           ...s,
           cotacoes: s.cotacoes.map((c) =>
@@ -424,7 +576,7 @@ export function ComprasStoreProvider({ children }: { children: ReactNode }) {
           ),
         }));
         void dualWriteCotacao(next);
-        return true;
+        return { ok: true };
       },
       setPrecoCotacao: (cotacaoId, itemId, supplierId, precoUnitario) => {
         if (precoUnitario < 0) return false;
@@ -646,6 +798,7 @@ export function ComprasStoreProvider({ children }: { children: ReactNode }) {
         const set = new Set(ids);
         let n = 0;
         const permitir = state.config.permitirOcSemCotacao;
+        const updated: OrdemCompra[] = [];
         setState((s) => {
           const alvos = s.ordens.filter(
             (o) =>
@@ -665,20 +818,24 @@ export function ComprasStoreProvider({ children }: { children: ReactNode }) {
               ) {
                 return o;
               }
-              return {
+              const next = {
                 ...o,
                 aprovacaoStatus: "aprovado" as OcAprovacao,
                 compraStatus: "comprado" as const,
                 payableId: o.payableId ?? uid("pay"),
               };
+              updated.push(next);
+              return next;
             }),
           };
         });
+        for (const o of updated) void dualWriteOrdem(o);
         return n;
       },
       negarOrdensLote: (ids) => {
         const set = new Set(ids);
         let n = 0;
+        const updated: OrdemCompra[] = [];
         setState((s) => {
           n = s.ordens.filter(
             (o) =>
@@ -687,36 +844,49 @@ export function ComprasStoreProvider({ children }: { children: ReactNode }) {
           if (!n) return s;
           return {
             ...s,
-            ordens: s.ordens.map((o) =>
-              set.has(o.id) && o.aprovacaoStatus === "aguardando_aprovacao"
-                ? { ...o, aprovacaoStatus: "negado" as OcAprovacao }
-                : o
-            ),
+            ordens: s.ordens.map((o) => {
+              if (
+                !(set.has(o.id) && o.aprovacaoStatus === "aguardando_aprovacao")
+              ) {
+                return o;
+              }
+              const next = {
+                ...o,
+                aprovacaoStatus: "negado" as OcAprovacao,
+              };
+              updated.push(next);
+              return next;
+            }),
           };
         });
+        for (const o of updated) void dualWriteOrdem(o);
         return n;
       },
       marcarOcComprada: (id) => {
+        const oc = state.ordens.find((o) => o.id === id);
+        if (!oc) return false;
+        const next = { ...oc, compraStatus: "comprado" as const };
         setState((s) => ({
           ...s,
-          ordens: s.ordens.map((o) =>
-            o.id === id ? { ...o, compraStatus: "comprado" } : o
-          ),
+          ordens: s.ordens.map((o) => (o.id === id ? next : o)),
         }));
+        void dualWriteOrdem(next);
         return true;
       },
       marcarOcEntregue: (id, parcial) => {
+        const oc = state.ordens.find((o) => o.id === id);
+        if (!oc) return false;
+        const next = {
+          ...oc,
+          compraStatus: (parcial
+            ? "entregue_parcial"
+            : "entregue_total") as OrdemCompra["compraStatus"],
+        };
         setState((s) => ({
           ...s,
-          ordens: s.ordens.map((o) =>
-            o.id === id
-              ? {
-                  ...o,
-                  compraStatus: parcial ? "entregue_parcial" : "entregue_total",
-                }
-              : o
-          ),
+          ordens: s.ordens.map((o) => (o.id === id ? next : o)),
         }));
+        void dualWriteOrdem(next);
         return true;
       },
       updateConfig: (patch) => {

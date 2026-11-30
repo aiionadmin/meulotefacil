@@ -404,6 +404,10 @@ export async function loadFinanceiroFromTables(
           ? dateStr(row.bloqueio_ate as string)
           : undefined,
         boleto: Boolean(row.boleto ?? false),
+        agencia: row.agencia ? String(row.agencia) : undefined,
+        contaNumero: row.conta ? String(row.conta) : undefined,
+        carteira: row.carteira ? String(row.carteira) : undefined,
+        convenio: row.convenio ? String(row.convenio) : undefined,
       } satisfies ContaBancaria;
     });
   }
@@ -682,6 +686,10 @@ export async function loadComprasFromTables(
             quantidadeCotada: Number(i.quantidade_cotada ?? 0),
             quantidadeComprada: Number(i.quantidade_comprada ?? 0),
             quantidadeRecebida: Number(i.quantidade_recebida ?? 0),
+            insumoId: i.insumo_id ? String(i.insumo_id) : undefined,
+            budgetNodeId: i.budget_node_id
+              ? String(i.budget_node_id)
+              : undefined,
             status: String(i.status ?? "solicitado"),
           };
         }),
@@ -690,6 +698,36 @@ export async function loadComprasFromTables(
       };
       return solicitacao;
     });
+
+    // Resolve labels de centro a partir das obras
+    const obraIds = [
+      ...new Set(
+        patch.solicitacoes
+          .filter((s) => s.centro.tipo === "obra" && s.centro.obraId)
+          .map((s) => (s.centro as { obraId: string }).obraId)
+      ),
+    ];
+    if (obraIds.length) {
+      const { data: obrasRows } = await sb
+        .from("obras")
+        .select("id, codigo, nome")
+        .in("id", obraIds);
+      const byObra = new Map(
+        (obrasRows ?? []).map((o) => {
+          const row = o as { id: string; codigo?: string; nome?: string };
+          return [
+            String(row.id),
+            `${row.codigo ?? ""} — ${row.nome ?? "Obra"}`.replace(/^ — /, ""),
+          ];
+        })
+      );
+      patch.solicitacoes = patch.solicitacoes.map((s) => {
+        if (s.centro.tipo !== "obra" || !s.centro.obraId) return s;
+        const label = byObra.get(s.centro.obraId);
+        if (!label) return s;
+        return { ...s, centro: { ...s.centro, label } };
+      });
+    }
   }
 
   if (cotRes.data?.length) {

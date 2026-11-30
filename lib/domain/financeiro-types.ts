@@ -71,6 +71,11 @@ export type ContaBancaria = {
   boleto: boolean;
   /** C02 — conta por empresa. */
   empresaId?: string;
+  /** §4.8 — dados bancários para boleto/remessa. */
+  agencia?: string;
+  contaNumero?: string;
+  carteira?: string;
+  convenio?: string;
 };
 
 export type CentroFin = {

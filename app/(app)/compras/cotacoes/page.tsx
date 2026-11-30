@@ -358,7 +358,20 @@ export default function CotacoesPage() {
                                   type="button"
                                   className="mt-1 text-[10px] text-brand-orange hover:underline"
                                   onClick={() => {
-                                    setVencedor(live.id, it.id, f.id);
+                                    const r = setVencedor(
+                                      live.id,
+                                      it.id,
+                                      f.id
+                                    );
+                                    if (r.ordens?.length) {
+                                      notify(
+                                        `${r.ordens.length} OC gerada(s): ${r.ordens
+                                          .map((o) => o.numero)
+                                          .join(", ")}`
+                                      );
+                                      setSelected(null);
+                                      return;
+                                    }
                                     notify(
                                       `Vencedor: ${f.fornecedor} · ${it.descricao}`
                                     );
