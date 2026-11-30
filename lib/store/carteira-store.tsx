@@ -33,9 +33,15 @@ import { saveSnapshot } from "@/lib/persist/snapshots";
 import { DEMO_ORG_ID } from "@/lib/persist/store-keys";
 import { isDemoToolsAllowed } from "@/lib/runtime/demo-mode";
 import type { ReceiptParams } from "@/lib/domain/carteira-types";
+import { loadCarteiraCadastrosFromTables } from "@/lib/cadastros/load";
+import {
+  newCadastroId,
+  upsertCartorio,
+  upsertIndiceCotacao,
+} from "@/lib/cadastros/repo";
 
 function uid(prefix: string) {
-  return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
+  return newCadastroId() || `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
 function todayIso() {
@@ -251,6 +257,7 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
         })),
       };
     },
+    loadTables: loadCarteiraCadastrosFromTables,
   });
 
   const saldoDevedor = useCallback(
@@ -963,6 +970,7 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
               : [quote, ...s.indices],
           };
         });
+        void upsertIndiceCotacao(quote);
         return quote;
       },
       removeIndexQuote: (id) => {
@@ -1318,6 +1326,7 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
           contato: input.contato?.trim() || undefined,
         };
         setState((s) => ({ ...s, cartorios: [c, ...s.cartorios] }));
+        void upsertCartorio(c);
         return c;
       },
       addEscritura: (input) => {

@@ -440,7 +440,6 @@ function useStoreFallback(
         }));
     }
     if (kind === "veiculos_comunicacao") {
-      // Store ainda não tem tabela; usa lookup se existir
       const list = fase1.lookups.find(
         (l) =>
           l.codigo === "veiculos_comunicacao" || l.codigo === "campanhas"
@@ -454,7 +453,14 @@ function useStoreFallback(
             meta: i.codigo,
           }));
       }
-      return [];
+      // Fallback estático (mesmo seed de ensureVeiculosPadrao) até a tabela responder
+      return [
+        { id: "vc-indicacao", label: "Indicação" },
+        { id: "vc-whatsapp", label: "WhatsApp" },
+        { id: "vc-facebook", label: "Anúncio Facebook" },
+        { id: "vc-placa", label: "Placa na obra" },
+        { id: "vc-parceiro", label: "Corretor parceiro" },
+      ];
     }
     if (kind === "empresas") {
       return empresas.map((e) => ({

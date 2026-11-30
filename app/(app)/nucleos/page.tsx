@@ -1,36 +1,119 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { nucleos, statusNucleoLabel, lotesLabel } from "@/lib/data/nucleos";
+import {
+  nucleos as nucleosSeed,
+  statusNucleoLabel,
+  lotesLabel,
+  type Nucleo,
+  type StatusNucleo,
+  type Modalidade,
+  type TipoNucleo,
+} from "@/lib/data/nucleos";
 import {
   developmentsForNucleo,
   nucleoBairroNome,
 } from "@/lib/domain/nucleo-bairro";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { EmpreendimentoMap } from "@/components/app/EmpreendimentoMap";
 import { ModuleHeader, ModuleSection } from "@/components/app/ModulePage";
-import { fieldControlClass } from "@/components/app/ModuleToolkit";
+import {
+  Field,
+  FormDialog,
+  fieldControlClass,
+  notify,
+} from "@/components/app/ModuleToolkit";
 import { useCarteira } from "@/lib/store/carteira-store";
+import { useNovoParam } from "@/lib/ui/use-novo-param";
+import {
+  listNucleos,
+  newCadastroId,
+  upsertNucleo,
+  type NucleoRow,
+} from "@/lib/cadastros/repo";
+
+function slugify(nome: string, cidade: string) {
+  return `${nome}-${cidade}`
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
+function rowToNucleo(r: NucleoRow): Nucleo {
+  const nome = r.nome;
+  const cidade = r.cidade;
+  return {
+    id: r.id,
+    slug: slugify(nome, cidade),
+    nome,
+    bairro: r.bairro || nome,
+    cidade,
+    estado: r.uf || "SP",
+    modalidade: (r.modalidade as Modalidade) || "REURB-S",
+    tipo: (r.tipo as TipoNucleo) || "Loteamento",
+    lotes: r.lotes ?? 0,
+    status: (r.status as StatusNucleo) || "em_andamento",
+    imagem: "/placeholders/empreendimento-1.svg",
+  };
+}
 
 export default function NucleosPage() {
   const { state } = useCarteira();
+  const [remote, setRemote] = useState<Nucleo[]>([]);
   const [q, setQ] = useState("");
-  const [selectedId, setSelectedId] = useState(nucleos[0]?.id ?? "");
+  const [open, setOpen] = useNovoParam();
+  const [form, setForm] = useState({
+    nome: "",
+    bairro: "",
+    cidade: "",
+    uf: "SP",
+    modalidade: "REURB-S",
+    tipo: "Loteamento",
+  });
+
+  const reload = useCallback(async () => {
+    const rows = await listNucleos();
+    setRemote(rows.map(rowToNucleo));
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const allNucleos = useMemo(() => {
+    if (!remote.length) return nucleosSeed;
+    const byId = new Map(remote.map((n) => [n.id, n]));
+    for (const s of nucleosSeed) {
+      if (!byId.has(s.id)) byId.set(s.id, s);
+    }
+    return Array.from(byId.values());
+  }, [remote]);
+
+  const [selectedId, setSelectedId] = useState("");
+
+  useEffect(() => {
+    if (!selectedId && allNucleos[0]) setSelectedId(allNucleos[0].id);
+  }, [allNucleos, selectedId]);
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
-    if (!term) return nucleos;
-    return nucleos.filter((n) =>
+    if (!term) return allNucleos;
+    return allNucleos.filter((n) =>
       [nucleoBairroNome(n), n.cidade, n.modalidade, n.nome]
         .join(" ")
         .toLowerCase()
         .includes(term)
     );
-  }, [q]);
+  }, [q, allNucleos]);
 
-  const selected = nucleos.find((n) => n.id === selectedId) ?? filtered[0];
+  const selected =
+    allNucleos.find((n) => n.id === selectedId) ?? filtered[0];
   const emps = selected
     ? developmentsForNucleo(state.developments, selected)
     : [];
@@ -50,7 +133,12 @@ export default function NucleosPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Núcleos (bairros)"
-        description="No sistema, núcleo = bairro. Empreendimentos (loteamento) e REURB (bairro + morador) se vinculam ao mesmo cadastro."
+        description="No sistema, núcleo = bairro. Empreendimentos (loteamento) e REURB (bairro + morador) se vinculam ao mesmo cadastro. Fonte: Supabase."
+        actions={
+          <Button size="sm" onClick={() => setOpen(true)}>
+            Novo núcleo
+          </Button>
+        }
       />
 
       {mapLocation ? (
@@ -135,7 +223,7 @@ export default function NucleosPage() {
                               : "default"
                         }
                       >
-                        {statusNucleoLabel[n.status]}
+                        {statusNucleoLabel[n.status] ?? n.status}
                       </Badge>
                     </td>
                   </tr>
@@ -198,6 +286,93 @@ export default function NucleosPage() {
           </p>
         </ModuleSection>
       ) : null}
+
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Novo núcleo / bairro"
+        onSubmit={async () => {
+          if (!form.nome.trim() || !form.cidade.trim() || !form.uf.trim()) {
+            notify("Nome, cidade e UF são obrigatórios");
+            return;
+          }
+          const row: NucleoRow = {
+            id: newCadastroId(),
+            nome: form.nome.trim(),
+            bairro: form.bairro.trim() || form.nome.trim(),
+            cidade: form.cidade.trim(),
+            uf: form.uf.trim().toUpperCase().slice(0, 2),
+            modalidade: form.modalidade,
+            tipo: form.tipo,
+            status: "em_andamento",
+            ativo: true,
+            lotes: 0,
+          };
+          const res = await upsertNucleo(row);
+          if (!res.ok && !res.skipped) {
+            notify("Falha ao gravar", res.error ?? "erro");
+            return;
+          }
+          const n = rowToNucleo(row);
+          setRemote((list) => [n, ...list]);
+          setSelectedId(n.id);
+          notify("Núcleo criado", nucleoBairroNome(n));
+          setForm({
+            nome: "",
+            bairro: "",
+            cidade: "",
+            uf: "SP",
+            modalidade: "REURB-S",
+            tipo: "Loteamento",
+          });
+          setOpen(false);
+        }}
+      >
+        <Field label="Nome *">
+          <Input
+            value={form.nome}
+            onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))}
+          />
+        </Field>
+        <Field label="Bairro">
+          <Input
+            value={form.bairro}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, bairro: e.target.value }))
+            }
+            placeholder="Igual ao nome se vazio"
+          />
+        </Field>
+        <Field label="Cidade *">
+          <Input
+            value={form.cidade}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, cidade: e.target.value }))
+            }
+          />
+        </Field>
+        <Field label="UF *">
+          <Input
+            value={form.uf}
+            maxLength={2}
+            onChange={(e) => setForm((f) => ({ ...f, uf: e.target.value }))}
+          />
+        </Field>
+        <Field label="Modalidade">
+          <Input
+            value={form.modalidade}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, modalidade: e.target.value }))
+            }
+          />
+        </Field>
+        <Field label="Tipo">
+          <Input
+            value={form.tipo}
+            onChange={(e) => setForm((f) => ({ ...f, tipo: e.target.value }))}
+          />
+        </Field>
+      </FormDialog>
     </div>
   );
 }

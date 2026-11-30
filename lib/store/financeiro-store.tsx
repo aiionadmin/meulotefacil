@@ -50,8 +50,10 @@ import type {
   Transferencia,
 } from "@/lib/domain/financeiro-types";
 
+import { newCadastroId } from "@/lib/cadastros/repo";
+
 function uid(prefix: string) {
-  return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
+  return newCadastroId() || `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
 function todayIso() {
@@ -674,6 +676,9 @@ export function FinanceiroStoreProvider({ children }: { children: ReactNode }) {
         };
         setState((s) => ({ ...s, contas: [...s.contas, c] }));
         void dualWriteConta(c);
+        void import("@/lib/cadastros/repo").then((m) =>
+          m.upsertContaBancaria(c)
+        );
         return c;
       },
       transferir: (input) => {
@@ -1057,6 +1062,9 @@ export function FinanceiroStoreProvider({ children }: { children: ReactNode }) {
         const plano: PlanoConta = { ...data, id: uid("pla") };
         setState((s) => ({ ...s, planos: [plano, ...s.planos] }));
         void dualWritePlano(plano);
+        void import("@/lib/cadastros/repo").then((m) =>
+          m.upsertPlanoConta(plano)
+        );
         return plano;
       },
       updatePlano: (id, patch) => {
@@ -1068,6 +1076,9 @@ export function FinanceiroStoreProvider({ children }: { children: ReactNode }) {
           planos: s.planos.map((p) => (p.id === id ? next : p)),
         }));
         void dualWritePlano(next);
+        void import("@/lib/cadastros/repo").then((m) =>
+          m.upsertPlanoConta(next)
+        );
         return true;
       },
       removePlano: (id) => {
@@ -1084,12 +1095,18 @@ export function FinanceiroStoreProvider({ children }: { children: ReactNode }) {
           planos: s.planos.map((p) => (p.id === id ? next : p)),
         }));
         void dualWritePlano(next);
+        void import("@/lib/cadastros/repo").then((m) =>
+          m.upsertPlanoConta(next)
+        );
         return { ok: true };
       },
       addCategoria: (data) => {
         const cat: Categoria = { ...data, id: uid("cat") };
         setState((s) => ({ ...s, categorias: [cat, ...s.categorias] }));
         void dualWriteCategoria(cat);
+        void import("@/lib/cadastros/repo").then((m) =>
+          m.upsertCategoria(cat)
+        );
         return cat;
       },
       updateCategoria: (id, patch) => {
@@ -1101,6 +1118,9 @@ export function FinanceiroStoreProvider({ children }: { children: ReactNode }) {
           categorias: s.categorias.map((c) => (c.id === id ? next : c)),
         }));
         void dualWriteCategoria(next);
+        void import("@/lib/cadastros/repo").then((m) =>
+          m.upsertCategoria(next)
+        );
         return true;
       },
       removeCategoria: (id) => {
@@ -1120,6 +1140,9 @@ export function FinanceiroStoreProvider({ children }: { children: ReactNode }) {
           categorias: s.categorias.map((c) => (c.id === id ? next : c)),
         }));
         void dualWriteCategoria(next);
+        void import("@/lib/cadastros/repo").then((m) =>
+          m.upsertCategoria(next)
+        );
         return { ok: true };
       },
       addNatureza: (data) => {
