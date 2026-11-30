@@ -277,6 +277,8 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
       };
     },
     loadTables: loadCarteiraCadastrosFromTables,
+    // Emp/lote/contrato/boleto em tabelas; remessa/reajuste/escritura ainda snapshot
+    sourceOfTruth: "snapshot",
   });
 
   const saldoDevedor = useCallback(

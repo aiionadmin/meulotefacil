@@ -88,7 +88,7 @@ export default function EmpresaPage() {
       <Card className="max-w-xl">
         <CardHeader>
           <CardTitle className="text-base">
-            Parâmetros e numeração (C02)
+            Parâmetros e numeração
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4">

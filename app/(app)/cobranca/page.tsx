@@ -59,7 +59,7 @@ export default function CobrancaPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Cobrança e inadimplentes"
-        description="Régua, contatos e acordos — Kanban | Lista (C19)."
+        description="Régua, contatos e acordos — Kanban | Lista."
         actions={
           <Button size="sm" variant="outline" asChild>
             <Link href="/quadros/cobranca">Quadro cobrança</Link>

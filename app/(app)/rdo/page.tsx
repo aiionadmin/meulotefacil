@@ -36,7 +36,7 @@ import { SearchSelect } from "@/components/app/SearchSelect";
 import { peopleOptions } from "@/lib/ui/people-options";
 import { filterObrasVisiveis } from "@/lib/obras/visibilidade";
 
-/** Calendário do mês corrente — destaca dias úteis sem RDO (D21). */
+/** Calendário do mês corrente — destaca dias úteis sem RDO. */
 function ModuleSectionCalendario({
   obraId,
   rdos,
@@ -205,7 +205,7 @@ function RdoInner() {
     <div className="space-y-6">
       <ModuleHeader
         title="RDO — Relatório diário de obras"
-        description="Kanban | Lista (C20) · PDF/TXT (D21). Aprovar atualiza a evolução física."
+        description="Kanban | Lista · PDF/TXT. Aprovar atualiza a evolução física."
         actions={
           <>
             <Button size="sm" variant="outline" asChild>

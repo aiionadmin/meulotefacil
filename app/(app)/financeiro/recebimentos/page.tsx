@@ -110,7 +110,7 @@ export default function RecebimentosPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Recebimentos"
-        description="Kanban | Lista (C19) — faturamento e parcelas de contrato (somente leitura)."
+        description="Kanban | Lista — faturamento e parcelas de contrato (somente leitura)."
         actions={
           <>
             <Button size="sm" variant="outline" asChild>

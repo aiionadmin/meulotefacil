@@ -19,7 +19,7 @@ export default function NotificacoesPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Notificações"
-        description="Leads, tarefas, aprovações e alertas — lista com ações em lote (C15)."
+        description="Leads, tarefas, aprovações e alertas — lista com ações em lote."
         actions={
           <Button
             size="sm"

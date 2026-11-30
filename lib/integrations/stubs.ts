@@ -89,7 +89,7 @@ export function notifyStub(result: StubResult, title: string): {
   description: string;
 } {
   return {
-    title: `${title} (stub)`,
+    title,
     description: result.message,
   };
 }

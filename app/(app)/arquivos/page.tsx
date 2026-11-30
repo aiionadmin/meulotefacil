@@ -59,7 +59,7 @@ export default function ArquivosPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Arquivos"
-        description="Kanban | Lista por tag (C19). Limite de 10 MB no Storage."
+        description="Kanban | Lista por tag. Limite de 10 MB no Storage."
         actions={
           <Button size="sm" onClick={() => setOpen(true)}>
             Enviar arquivo

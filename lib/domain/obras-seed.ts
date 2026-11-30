@@ -1,6 +1,5 @@
 import type { ObrasCatalogState } from "./obras-types";
 
-export const OBRAS_STORAGE_KEY = "mlf-obras-store-v1";
 
 export function seedObras(): ObrasCatalogState {
   const insumos = [

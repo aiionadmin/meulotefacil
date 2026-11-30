@@ -49,7 +49,7 @@ export default function ComposicoesPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Composições"
-        description="Insumos com coeficiente, totais por grupo e BDI — lista filtrável (C14)."
+        description="Insumos com coeficiente, totais por grupo e BDI — lista filtrável."
         actions={
           <Button size="sm" onClick={() => { setFormDirty(false); setOpen(true); }}>
             Nova composição

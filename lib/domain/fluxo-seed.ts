@@ -1,7 +1,6 @@
 import type { FluxoState } from "./fluxo-types";
 import { EMPRESA_LA_ID, EMPRESA_MLF_ID } from "@/lib/empresa/ids";
 
-export const FLUXO_STORAGE_KEY = "mlf-fluxo-store-v1";
 
 /** C06 — Cobrança sai do caminho da Jornada (fica no quadro próprio). */
 export const JORNADA_COLS = [

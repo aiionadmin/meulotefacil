@@ -36,7 +36,7 @@ export default function PreCadastroPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Pré-cadastro de cliente"
-        description="Origem da venda (H11). Converte para comprador na jornada de venda."
+        description="Origem da venda. Converte para comprador na jornada de venda."
         actions={
           <>
             <Button size="sm" variant="outline" asChild>

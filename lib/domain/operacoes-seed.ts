@@ -1,6 +1,5 @@
 import type { OperacoesState } from "./operacoes-types";
 
-export const OPERACOES_STORAGE_KEY = "mlf-operacoes-store-v1";
 
 /** Metas do painel LoteWin 24/11/2026 — docs/especificacao.md §13.2 */
 export const LOTEWIN_PANEL_2026_11_24 = {

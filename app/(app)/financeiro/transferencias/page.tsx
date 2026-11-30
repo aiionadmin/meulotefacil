@@ -77,7 +77,7 @@ export default function TransferenciasPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Transferências"
-        description="G15 — período, situação, conciliar em lote, imprimir e exportar."
+        description="Período, situação, conciliar em lote, imprimir e exportar."
         actions={
           <>
             <Button size="sm" variant="outline" asChild>

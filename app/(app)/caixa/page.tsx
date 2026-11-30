@@ -59,7 +59,7 @@ export default function CaixaPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Caixa"
-        description="H20 — recebimento, recibo, autenticação e estorno (admin)."
+        description="Recebimento, recibo, autenticação e estorno (admin)."
         actions={
           <>
             <Button
@@ -268,7 +268,7 @@ export default function CaixaPage() {
         ]}
       />
       {(state.caixaFechamentos ?? []).length ? (
-        <ModuleSection title="Histórico de fechamentos (H20)">
+        <ModuleSection title="Histórico de fechamentos">
           <ProcessList
             storageKey="caixa-fech"
             exportName="fechamentos-caixa"

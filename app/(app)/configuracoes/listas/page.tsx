@@ -26,7 +26,7 @@ export default function ListasPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Listas de apoio"
-        description="J04 — motivos de perda, tipos de demanda/obra, unidades, retenções, bases de insumos/composições, solicitantes, condições de pagamento, segmentos, fontes/setores e tags."
+        description="Motivos de perda, tipos de demanda/obra, unidades, retenções, bases de insumos/composições, solicitantes, condições de pagamento, segmentos, fontes/setores e tags."
         actions={
           canEdit ? (
             <Button

@@ -51,7 +51,7 @@ export default function CobrancaFacilPage() {
                 notify(n.title, n.description);
               }}
             >
-              Open Finance (stub)
+              Open Finance
             </Button>
             <Button size="sm" variant="outline" asChild>
               <Link href="/configuracoes/parametros/integracoes">

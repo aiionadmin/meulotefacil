@@ -30,7 +30,7 @@ export default function AuditoriaPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Auditoria"
-        description="Quem, quando, rotina, ação e valores — lista filtrável (C14/C16)."
+        description="Quem, quando, rotina, ação e valores — lista filtrável."
       />
       <KpiGrid items={[{ label: "Eventos", value: state.audit.length }]} />
       <ProcessList

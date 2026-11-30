@@ -38,48 +38,48 @@ const EXCEL_MODELS: {
 }[] = [
   {
     id: "quadras_lotes",
-    label: "Quadras e lotes (C04)",
+    label: "Quadras e lotes",
     headers: ["quadra", "lote", "area_m2", "valor", "status"],
   },
   {
     id: "clientes",
-    label: "Clientes (C17)",
+    label: "Clientes",
     headers: c17Headers("clientes"),
     c17: "clientes",
   },
   {
     id: "fornecedores",
-    label: "Fornecedores (C17)",
+    label: "Fornecedores",
     headers: c17Headers("fornecedores"),
     c17: "fornecedores",
   },
   {
     id: "profissionais",
-    label: "Profissionais (C17)",
+    label: "Profissionais",
     headers: c17Headers("profissionais"),
     c17: "profissionais",
   },
   {
     id: "insumos",
-    label: "Insumos (C17)",
+    label: "Insumos",
     headers: c17Headers("insumos"),
     c17: "insumos",
   },
   {
     id: "composicoes",
-    label: "Composições (C17)",
+    label: "Composições",
     headers: c17Headers("composicoes"),
     c17: "composicoes",
   },
   {
     id: "lancamentos",
-    label: "Lançamentos (C17)",
+    label: "Lançamentos",
     headers: c17Headers("lancamentos"),
     c17: "lancamentos",
   },
   {
     id: "faturamentos",
-    label: "Faturamentos (C17)",
+    label: "Faturamentos",
     headers: c17Headers("faturamentos"),
     c17: "faturamentos",
   },
@@ -277,7 +277,7 @@ export default function ImportacaoPage() {
               setC17Entity(e.target.value as C17EntityId | "lotes")
             }
           >
-            <option value="lotes">Quadras e lotes (C04)</option>
+            <option value="lotes">Quadras e lotes</option>
             {(
               [
                 "clientes",
@@ -290,7 +290,7 @@ export default function ImportacaoPage() {
               ] as C17EntityId[]
             ).map((id) => (
               <option key={id} value={id}>
-                {id} (C17)
+                {id}
               </option>
             ))}
           </select>

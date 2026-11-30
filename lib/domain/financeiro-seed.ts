@@ -6,7 +6,6 @@ import type {
   ResultadoGrupo,
 } from "./financeiro-types";
 
-export const FINANCEIRO_STORAGE_KEY = "mlf-financeiro-store-v1";
 
 const PLANOS_DESPESA: { nome: string; grupo: ResultadoGrupo }[] = [
   { nome: "Aluguel, Condomínio e IPTU", grupo: "Despesas Operacionais" },

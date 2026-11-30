@@ -91,7 +91,7 @@ function GestaoObrasInner() {
     <div className="space-y-6">
       <ModuleHeader
         title="Gestão da obra"
-        description="D17 — relatórios sintético/analítico, Curva ABC, insumos O×R e desempenho."
+        description="Relatórios sintético/analítico, Curva ABC, insumos O×R e desempenho."
         actions={
           obra ? (
             <Button size="sm" variant="outline" asChild>
@@ -188,7 +188,7 @@ function GestaoObrasInner() {
             )}
           </ModuleSection>
 
-          <ModuleSection title="Relatórios D17">
+          <ModuleSection title="Relatórios">
             <div className="mb-3 flex flex-wrap gap-2">
               <Button
                 size="sm"
@@ -290,9 +290,9 @@ function GestaoObrasInner() {
             <KpiGrid
               items={[
                 { label: "Itens", value: desempenho.itens },
-                { label: "Orçado D17", value: formatBRL(desempenho.orcado) },
+                { label: "Orçado", value: formatBRL(desempenho.orcado) },
                 {
-                  label: "Realizado D17",
+                  label: "Realizado",
                   value: formatBRL(desempenho.realizado),
                 },
                 { label: "Físico médio", value: `${desempenho.fisicoMedio}%` },
@@ -316,7 +316,7 @@ function GestaoObrasInner() {
             />
           </ModuleSection>
 
-          <ModuleSection title="Relatório gerencial (D18)">
+          <ModuleSection title="Relatório gerencial">
             <DataTable
               exportName="relatorios-gerenciais"
               columns={[

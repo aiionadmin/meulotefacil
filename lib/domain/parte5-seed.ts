@@ -1,6 +1,5 @@
 import type { Parte5State } from "./parte5-types";
 
-export const PARTE5_STORAGE_KEY = "mlf-parte5-store-v1";
 
 export function seedParte5(): Parte5State {
   return {

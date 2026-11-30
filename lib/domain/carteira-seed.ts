@@ -1,7 +1,6 @@
 import type { CarteiraState } from "./carteira-types";
 import { DEMO_ORG_ID } from "@/lib/persist/store-keys";
 
-export const CARTEIRA_STORAGE_KEY = "mlf-carteira-store-v1";
 
 /** Segunda empresa do seletor C01 (lib/empresa/context). */
 const ORG_DEMO_2 = "org-demo-2";

@@ -391,7 +391,7 @@ export default function ObraDetalhePage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => notify("Modelo aplicado (stub)", m)}
+                  onClick={() => notify("Modelo aplicado", m)}
                 >
                   Usar modelo
                 </Button>

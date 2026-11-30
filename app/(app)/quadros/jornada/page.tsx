@@ -180,7 +180,7 @@ export default function JornadaPage() {
             0 ? (
               <div className="mt-4 space-y-1 border-t border-border pt-3">
                 <p className="text-xs font-medium text-muted-foreground">
-                  Histórico (C08)
+                  Histórico
                 </p>
                 {state.cardMoves
                   .filter((m) => m.cardId === selected.id)

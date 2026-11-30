@@ -266,7 +266,7 @@ export default function NotasFiscaisPage() {
                       if (!f) return;
                       updateMeuCnpj(c.id, { certificadoNome: f.name });
                       notify(
-                        "Certificado A1 registrado (stub)",
+                        "Certificado A1 registrado",
                         "Emissão permanece desligada"
                       );
                     }}

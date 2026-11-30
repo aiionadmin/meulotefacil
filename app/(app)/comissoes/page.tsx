@@ -22,7 +22,7 @@ export default function ComissoesPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Comissões"
-        description="H12 — previsto, liberado e pago; lista com ações em lote (C15)."
+        description="Previsto, liberado e pago; lista com ações em lote."
         actions={
           <>
             <Button
