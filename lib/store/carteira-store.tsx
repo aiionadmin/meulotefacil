@@ -44,6 +44,14 @@ import {
   upsertPaymentPlan,
 } from "@/lib/cadastros/empreendimentos";
 import {
+  ensurePapelComprador,
+  registrarBaixaParcela,
+  upsertBankSlip,
+  upsertComissao,
+  upsertContractSale,
+  upsertInstallment,
+} from "@/lib/cadastros/venda";
+import {
   newCadastroId,
   upsertCartorio,
   upsertIndiceCotacao,
@@ -109,6 +117,8 @@ type CarteiraApi = {
   baixarParcela: (installmentId: string) => void;
   estornarParcela: (installmentId: string) => void;
   gerarBoletosMes: () => number;
+  /** Emite boleto de uma parcela específica (dialog Novo boleto). */
+  emitirBoletoParcela: (installmentId: string) => BankSlip | null;
   gerarRemessa: () => { qtd: number; arquivo?: { nome: string; conteudo: string } };
   /** H23 — se `nossoNumeros` vier do .ret, baixa só esses; senão todos em remessa. */
   processarRetorno: (nossoNumeros?: string[]) => number;
@@ -676,23 +686,34 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
         });
       },
       baixarParcela: (installmentId) => {
+        let paid: Installment | undefined;
+        let total = 0;
+        let slips: BankSlip[] = [];
         setState((s) => {
           const parc = s.installments.find((p) => p.id === installmentId);
           if (!parc || parc.status === "paga") return s;
-          const total =
+          total =
             parc.valor +
             parc.juros +
             parc.multa +
             parc.correcao +
             parc.despesaBancaria -
             parc.desconto;
+          paid = {
+            ...parc,
+            status: "paga",
+            pagoEm: todayIso(),
+            juros: 0,
+            multa: 0,
+          };
+          slips = s.bankSlips
+            .filter((b) => b.installmentId === installmentId)
+            .map((b) => ({ ...b, status: "pago" as const }));
           return {
             ...s,
             caixaSaldo: s.caixaSaldo + total,
             installments: s.installments.map((p) =>
-              p.id === installmentId
-                ? { ...p, status: "paga" as const, pagoEm: todayIso(), juros: 0, multa: 0 }
-                : p
+              p.id === installmentId ? paid! : p
             ),
             bankSlips: s.bankSlips.map((b) =>
               b.installmentId === installmentId
@@ -706,6 +727,14 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
             ),
           };
         });
+        if (paid) {
+          void registrarBaixaParcela({
+            installment: paid,
+            valor: total,
+            cliente: paid.compradorNome,
+          });
+          for (const b of slips) void upsertBankSlip(b);
+        }
       },
       estornarParcela: (installmentId) => {
         setState((s) => {
@@ -729,6 +758,7 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
       },
       gerarBoletosMes: () => {
         let n = 0;
+        const criados: BankSlip[] = [];
         setState((s) => {
           const novos: BankSlip[] = [];
           for (const p of s.installments) {
@@ -753,6 +783,7 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
               status: "gerado",
             });
           }
+          criados.push(...novos);
           return {
             ...s,
             bankSlips: [...novos, ...s.bankSlips],
@@ -762,7 +793,45 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
             }),
           };
         });
+        for (const b of criados) void upsertBankSlip(b);
         return n;
+      },
+      emitirBoletoParcela: (installmentId) => {
+        const p = state.installments.find((x) => x.id === installmentId);
+        if (!p || (p.status !== "em_aberto" && p.status !== "vencida")) {
+          return null;
+        }
+        if (
+          state.bankSlips.some(
+            (b) => b.installmentId === p.id && b.status !== "cancelado"
+          )
+        ) {
+          return null;
+        }
+        const ct = state.contracts.find((c) => c.id === p.contractId);
+        if (!ct?.emiteBoleto || ct.status === "cancelado") return null;
+        const lot = state.lots.find((l) => l.id === ct.lotId);
+        if (lot?.bloqueiaFinanceiro) return null;
+        const slip: BankSlip = {
+          id: uid("bol"),
+          installmentId: p.id,
+          contractId: ct.id,
+          contratoNumero: ct.numero,
+          nossoNumero: `${ct.numero}${String(p.n).padStart(3, "0")}`,
+          banco: "341",
+          valor: p.valor + p.juros + p.multa,
+          vencimento: p.vencimento,
+          status: "gerado",
+        };
+        setState((s) => ({
+          ...s,
+          bankSlips: [slip, ...s.bankSlips],
+          installments: s.installments.map((x) =>
+            x.id === p.id ? { ...x, nossoNumero: slip.nossoNumero } : x
+          ),
+        }));
+        void upsertBankSlip(slip);
+        return slip;
       },
       gerarRemessa: () => {
         let qtd = 0;
@@ -1154,15 +1223,21 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
           void upsertLot(soldLot);
           void recordLotStatusChange(lotId, lot.status, "vendido", "Venda");
         }
+        void upsertContractSale(contract, pars);
+        if (compradorId) void ensurePapelComprador(compradorId);
         return contract;
       },
       updateInstallment: (id, patch) => {
+        let next: Installment | undefined;
         setState((s) => ({
           ...s,
-          installments: s.installments.map((p) =>
-            p.id === id ? { ...p, ...patch } : p
-          ),
+          installments: s.installments.map((p) => {
+            if (p.id !== id) return p;
+            next = { ...p, ...patch };
+            return next;
+          }),
         }));
+        if (next) void upsertInstallment(next);
       },
       addInstallment: ({ contractId, tipo, vencimento, valor }) => {
         const ct = state.contracts.find((c) => c.id === contractId);
@@ -1170,28 +1245,27 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
         const n =
           state.installments.filter((p) => p.contractId === contractId)
             .length + 1;
+        const row: Installment = {
+          id: uid("par"),
+          contractId,
+          contratoNumero: ct.numero,
+          compradorNome: ct.compradorNome,
+          tipo,
+          n,
+          vencimento,
+          valor,
+          juros: 0,
+          multa: 0,
+          correcao: 0,
+          despesaBancaria: 0,
+          desconto: 0,
+          status: "em_aberto",
+        };
         setState((s) => ({
           ...s,
-          installments: [
-            {
-              id: uid("par"),
-              contractId,
-              contratoNumero: ct.numero,
-              compradorNome: ct.compradorNome,
-              tipo,
-              n,
-              vencimento,
-              valor,
-              juros: 0,
-              multa: 0,
-              correcao: 0,
-              despesaBancaria: 0,
-              desconto: 0,
-              status: "em_aberto" as const,
-            },
-            ...s.installments,
-          ],
+          installments: [row, ...s.installments],
         }));
+        void upsertInstallment(row);
         return true;
       },
       cancelarBoleto: (installmentId) => {
@@ -1273,69 +1347,66 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
       },
       addComissao: ({ corretorNome, vendaRef, valorPrevisto }) => {
         if (!corretorNome.trim() || valorPrevisto <= 0) return false;
+        const row = {
+          id: uid("com"),
+          corretorNome: corretorNome.trim(),
+          vendaRef,
+          valorPrevisto: Math.round(valorPrevisto * 100) / 100,
+          valorLiberado: 0,
+          valorPago: 0,
+          status: "prevista" as const,
+        };
         setState((s) => ({
           ...s,
-          comissoes: [
-            {
-              id: uid("com"),
-              corretorNome: corretorNome.trim(),
-              vendaRef,
-              valorPrevisto: Math.round(valorPrevisto * 100) / 100,
-              valorLiberado: 0,
-              valorPago: 0,
-              status: "prevista" as const,
-            },
-            ...s.comissoes,
-          ],
+          comissoes: [row, ...s.comissoes],
         }));
+        void upsertComissao(row);
         return true;
       },
       liberarComissao: (id) => {
         let ok = false;
+        let row: (typeof state.comissoes)[number] | undefined;
         setState((s) => {
           const c = s.comissoes.find((x) => x.id === id);
           if (!c || c.status === "paga") return s;
           ok = true;
+          row = {
+            ...c,
+            status: "liberada",
+            valorLiberado: c.valorPrevisto,
+          };
           return {
             ...s,
-            comissoes: s.comissoes.map((x) =>
-              x.id === id
-                ? {
-                    ...x,
-                    status: "liberada" as const,
-                    valorLiberado: x.valorPrevisto,
-                  }
-                : x
-            ),
+            comissoes: s.comissoes.map((x) => (x.id === id ? row! : x)),
           };
         });
+        if (row) void upsertComissao(row);
         return ok;
       },
       pagarComissao: (id) => {
         let ok = false;
+        let row: (typeof state.comissoes)[number] | undefined;
         setState((s) => {
           const c = s.comissoes.find((x) => x.id === id);
           if (!c || c.status === "paga") return s;
           const valor = c.valorLiberado || c.valorPrevisto;
           ok = true;
+          row = {
+            ...c,
+            status: "paga",
+            valorLiberado: valor,
+            valorPago: valor,
+          };
           return {
             ...s,
-            comissoes: s.comissoes.map((x) =>
-              x.id === id
-                ? {
-                    ...x,
-                    status: "paga" as const,
-                    valorLiberado: valor,
-                    valorPago: valor,
-                  }
-                : x
-            ),
+            comissoes: s.comissoes.map((x) => (x.id === id ? row! : x)),
             caixaSaldo: Math.max(
               0,
               Math.round((s.caixaSaldo - valor) * 100) / 100
             ),
           };
         });
+        if (row) void upsertComissao(row);
         return ok;
       },
       addPaymentPlan: (input) => {
