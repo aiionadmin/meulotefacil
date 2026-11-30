@@ -192,26 +192,24 @@ export default function ObrasPage() {
 
       <KpiGrid
         items={[
-          { label: "Obras", value: state.obras.length },
+          { label: "Obras", value: filtered.length },
           {
             label: "Financeiro",
-            value: state.obras.filter((o) => {
+            value: filtered.filter((o) => {
               const f = o.finalidade ?? "ambos";
               return f === "financeiro" || f === "ambos";
             }).length,
           },
           {
             label: "RDO",
-            value: state.obras.filter((o) => {
+            value: filtered.filter((o) => {
               const f = o.finalidade ?? "ambos";
               return f === "rdo" || f === "ambos";
             }).length,
           },
           {
             label: "Orçado",
-            value: formatBRL(
-              state.obras.reduce((a, o) => a + o.orcado, 0)
-            ),
+            value: formatBRL(filtered.reduce((a, o) => a + o.orcado, 0)),
           },
         ]}
       />

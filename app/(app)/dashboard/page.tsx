@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,29 +11,50 @@ import {
   StatusPill,
   ModuleSection,
 } from "@/components/app/ModulePage";
-import { brl } from "@/lib/data/sistema";
 import { formatBRL, formatDateTimeBR } from "@/lib/masks/br";
-import { useDemoStore } from "@/lib/store/demo-store";
 import { useFase1 } from "@/lib/store/fase1-store";
 import { useCarteira } from "@/lib/store/carteira-store";
-import { useOperacoes } from "@/lib/store/operacoes-store";
+import { useObras } from "@/lib/store/obras-store";
+import { useFinanceiro } from "@/lib/store/financeiro-store";
+import { useCompras } from "@/lib/store/compras-store";
+import { filterObrasVisiveis } from "@/lib/obras/visibilidade";
 import {
   aReceberContratos,
-  aReceberFinanceiro,
-  aReceberTotal,
+  aReceberFinanceiroTitulos,
   countUsuariosAtivos,
   emAtrasoContratos,
 } from "@/lib/indicators/receivables";
+import { aPagarPagamentos } from "@/lib/indicators/list-kpis";
+
 export default function DashboardPage() {
-  const { state } = useDemoStore();
-  const { state: f1, currentUser } = useFase1();
+  const { state: f1, currentUser, currentProfileName: perfilNome } = useFase1();
   const { state: cart, saldoDevedor } = useCarteira();
-  const { state: ops } = useOperacoes();
+  const { state: obrasState } = useObras();
+  const { state: fin } = useFinanceiro();
+  const { state: compras } = useCompras();
+
+  const obrasVisiveis = useMemo(
+    () => filterObrasVisiveis(obrasState.obras, currentUser, perfilNome),
+    [obrasState.obras, currentUser, perfilNome]
+  );
+
+  const pagsAbertos = useMemo(
+    () => fin.pagamentos.filter((p) => p.status !== "pago"),
+    [fin.pagamentos]
+  );
+
   const aReceberCtr = aReceberContratos(cart.installments);
-  const aReceberFin = aReceberFinanceiro(ops.receivables);
-  const aReceberAll = aReceberTotal(cart.installments, ops.receivables);
+  const aReceberFin = aReceberFinanceiroTitulos(fin.recebimentos);
+  const aReceberAll = aReceberCtr + aReceberFin;
   const emAtraso = emAtrasoContratos(cart.installments);
-  const nfeSem = state.fiscal.filter((n) => n.status === "Sem lançamento").length;
+  const aPagar = aPagarPagamentos(fin.pagamentos);
+  const saldoContas = fin.contas
+    .filter((c) => c.ativa)
+    .reduce((a, c) => a + c.saldo, 0);
+  const scEmAprovacao = compras.solicitacoes.filter(
+    (s) => s.status === "em_aprovacao"
+  ).length;
+  const nfeSem = fin.notas.filter((n) => !n.lancada).length;
   const pessoasAtivas = f1.people.filter((p) => p.status !== "excluido").length;
   const notifUnread = f1.notifications.filter((n) => !n.lida).length;
   const tarefasAbertas = f1.tasks.filter((t) => t.status !== "concluida").length;
@@ -60,27 +82,22 @@ export default function DashboardPage() {
           items={[
             {
               label: "Saldo contas",
-              value: formatBRL(
-                ops.accounts.reduce((a, c) => a + c.saldo, 0)
-              ),
+              value: formatBRL(saldoContas),
             },
             {
               label: "A pagar",
-              value: formatBRL(
-                ops.payables
-                  .filter((p) => p.status !== "pago")
-                  .reduce((a, p) => a + p.valor, 0)
-              ),
+              value: formatBRL(aPagar),
+              hint: `${pagsAbertos.length} título(s) · igual Pagamentos`,
             },
             {
               label: "Obras",
-              value: ops.works.length,
-              hint: `${ops.purchases.filter((p) => p.status === "em_aprovacao").length} SC em aprovação`,
+              value: obrasVisiveis.length,
+              hint: `${scEmAprovacao} SC em aprovação`,
             },
             {
-              label: "Import OK",
-              value: ops.importQueue.filter((e) => e.status === "ok").length,
-              hint: `${ops.importQueue.length} entidades`,
+              label: "Pré-lançamentos",
+              value: fin.preLancamentos.filter((p) => p.status === "pendente")
+                .length,
             },
           ]}
         />
@@ -165,7 +182,9 @@ export default function DashboardPage() {
             ]}
             rows={f1.notifications.slice(0, 4).map((n) => ({
               titulo: (
-                <span className={n.lida ? "text-muted-foreground" : "font-medium"}>
+                <span
+                  className={n.lida ? "text-muted-foreground" : "font-medium"}
+                >
                   {n.titulo}
                 </span>
               ),
@@ -256,27 +275,43 @@ export default function DashboardPage() {
 
         <ModuleSection title="Obras" actionHref="/obras" actionLabel="Ver obras">
           <div className="space-y-3">
-            {state.obras.map((o) => (
-              <Card key={o.id}>
-                <CardContent className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="font-medium text-ink">{o.nome}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Orçado {brl(o.orcado)} · Realizado {brl(o.realizado)} ·
-                      Saldo {brl(o.saldo)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <StatusPill tone={o.fisico === 100 ? "ok" : "info"}>
-                      {o.status}
-                    </StatusPill>
-                    <span className="font-display text-lg text-ink">
-                      {o.fisico}%
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+            {obrasVisiveis.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Nenhuma obra visível para o seu perfil.
+              </p>
+            ) : (
+              obrasVisiveis.slice(0, 6).map((o) => (
+                <Card key={o.id}>
+                  <CardContent className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="font-medium text-ink">
+                        <Link
+                          href={`/obras/${o.id}`}
+                          className="hover:text-brand-orange"
+                        >
+                          {o.nome}
+                        </Link>
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Orçado {formatBRL(o.orcado)} · Realizado{" "}
+                        {formatBRL(o.realizado)} · Saldo{" "}
+                        {formatBRL(o.orcado - o.realizado)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <StatusPill
+                        tone={o.fisicoPct >= 100 ? "ok" : "info"}
+                      >
+                        {o.status.replace(/_/g, " ")}
+                      </StatusPill>
+                      <span className="font-display text-lg text-ink">
+                        {Math.round(o.fisicoPct)}%
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            )}
           </div>
         </ModuleSection>
       </div>
@@ -284,8 +319,8 @@ export default function DashboardPage() {
       <div className="grid gap-6 xl:grid-cols-2">
         <ModuleSection
           title="Pagamentos em aberto"
-          actionHref="/financeiro"
-          actionLabel="Abrir financeiro"
+          actionHref="/financeiro/pagamentos"
+          actionLabel="Abrir pagamentos"
         >
           <DataTable
             columns={[
@@ -294,18 +329,24 @@ export default function DashboardPage() {
               { key: "valor", label: "Valor" },
               { key: "status", label: "Status" },
             ]}
-            rows={state.pagar
-              .filter((p) => p.status !== "Pago")
-              .map((p) => ({
-                favorecido: p.favorecido,
-                vencimento: p.vencimento,
-                valor: brl(p.valor),
-                status: (
-                  <StatusPill tone={p.status === "Vencido" ? "danger" : "warn"}>
-                    {p.status}
-                  </StatusPill>
-                ),
-              }))}
+            rows={pagsAbertos.slice(0, 8).map((p) => ({
+              favorecido: p.favorecido,
+              vencimento: p.vencimento,
+              valor: formatBRL(p.valor - p.valorPago),
+              status: (
+                <StatusPill
+                  tone={
+                    p.status === "vencido"
+                      ? "danger"
+                      : p.status === "parcial"
+                        ? "warn"
+                        : "warn"
+                  }
+                >
+                  {p.status.replace(/_/g, " ")}
+                </StatusPill>
+              ),
+            }))}
           />
         </ModuleSection>
 
@@ -318,10 +359,7 @@ export default function DashboardPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="font-display text-2xl">
-                {
-                  state.compras.filter((c) => c.status.includes("aprovação"))
-                    .length
-                }
+                {scEmAprovacao}
               </CardContent>
             </Card>
             <Card>
@@ -341,7 +379,7 @@ export default function DashboardPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="font-display text-2xl">
-                {state.usuarios.length}
+                {countUsuariosAtivos(f1.users)}
               </CardContent>
             </Card>
           </div>
@@ -352,9 +390,9 @@ export default function DashboardPage() {
               { key: "prazo", label: "Prazo" },
               { key: "status", label: "Status" },
             ]}
-            rows={state.tarefas.slice(0, 4).map((t) => ({
+            rows={f1.tasks.slice(0, 4).map((t) => ({
               titulo: t.titulo,
-              responsavel: t.responsavel,
+              responsavel: t.responsavelNome ?? "—",
               prazo: t.prazo,
               status: <StatusPill tone="info">{t.status}</StatusPill>,
             }))}

@@ -51,45 +51,10 @@ const STATUS_OPTS: { value: MedicaoStatus; label: string }[] = [
   { value: "faturada", label: "Faturada" },
 ];
 
-const SEED: MedicaoObra[] = [
-  {
-    id: "mo-1",
-    numero: 1,
-    periodo: "2026-10",
-    obraId: "obr-1",
-    obraNome: "Infraestrutura Residencial Horizonte",
-    clienteNome: "Meu Lote Fácil Ltda",
-    valorMedido: 185000,
-    pctAcumulado: 32,
-    status: "aprovada",
-    itens: [
-      {
-        nodeId: "n-i1",
-        codigo: "1.1.1",
-        descricao: "Concreto fck 20 MPa",
-        orcado: 54000,
-        pctPeriodo: 20,
-        valorMedido: 10800,
-      },
-    ],
-  },
-  {
-    id: "mo-2",
-    numero: 2,
-    periodo: "2026-11",
-    obraId: "obr-1",
-    obraNome: "Infraestrutura Residencial Horizonte",
-    clienteNome: "Meu Lote Fácil Ltda",
-    valorMedido: 92000,
-    pctAcumulado: 48,
-    status: "em_elaboracao",
-    itens: [],
-  },
-];
-
 export default function MedicaoObrasPage() {
   const { state, nodesDaObra, aplicarMedicao } = useObras();
-  const [rows, setRows] = useState(SEED);
+  /** Lista local alinhada às obras do store (sem seed paralelo). */
+  const [rows, setRows] = useState<MedicaoObra[]>([]);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     obraId: state.obras[0]?.id ?? "",

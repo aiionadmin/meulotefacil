@@ -397,7 +397,10 @@ function useStoreFallback(
         );
       }
       if (filters.finalidade === "financeiro") {
-        list = list.filter((o) => o.exibirLancamentos !== false);
+        list = list.filter((o) => {
+          const f = o.finalidade ?? "ambos";
+          return f === "financeiro" || f === "ambos";
+        });
       }
       return list.map((o) => ({
         id: o.id,

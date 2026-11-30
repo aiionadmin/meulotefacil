@@ -1,5 +1,6 @@
 /** Dados mock do sistema unificado (Mais Controle + LoteWin + REURB). */
 
+/** @deprecated Etapa 8 — números fixos; painéis devem ler das listas (§2.8). */
 export const sistemaKpis = {
   empreendimentos: 41,
   lotes: 12995,
