@@ -72,6 +72,10 @@ export default function ContasPage() {
     dataInicial: "2026-01-01",
     valorInicial: 0,
     boleto: false,
+    agencia: "",
+    contaNumero: "",
+    carteira: "",
+    convenio: "",
     empresaId:
       selectedId === "todas" ? empresas[0]?.id ?? "" : selectedId,
   });
@@ -519,6 +523,10 @@ export default function ContasPage() {
             dataInicial: form.dataInicial,
             valorInicial: form.valorInicial,
             boleto: form.boleto,
+            agencia: form.agencia || undefined,
+            contaNumero: form.contaNumero || undefined,
+            carteira: form.carteira || undefined,
+            convenio: form.convenio || undefined,
             empresaId:
               form.empresaId ||
               (selectedId === "todas" ? empresas[0]?.id : selectedId),
@@ -556,6 +564,36 @@ export default function ContasPage() {
             hideCreate
           />
         </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Agência">
+            <Input
+              value={form.agencia}
+              onChange={(e) => patchForm({ agencia: e.target.value })}
+              placeholder="0001"
+            />
+          </Field>
+          <Field label="Conta">
+            <Input
+              value={form.contaNumero}
+              onChange={(e) => patchForm({ contaNumero: e.target.value })}
+              placeholder="12345-6"
+            />
+          </Field>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Carteira">
+            <Input
+              value={form.carteira}
+              onChange={(e) => patchForm({ carteira: e.target.value })}
+            />
+          </Field>
+          <Field label="Convênio">
+            <Input
+              value={form.convenio}
+              onChange={(e) => patchForm({ convenio: e.target.value })}
+            />
+          </Field>
+        </div>
         <Field label="Tipo">
           <select
             className={fieldControlClass}

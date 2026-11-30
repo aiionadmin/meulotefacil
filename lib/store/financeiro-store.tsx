@@ -83,6 +83,8 @@ type FinanceiroApi = {
     marcarPago?: boolean;
     observacoes?: string;
     retencoes?: { tipo: string; valor: number }[];
+    /** Ligação com ordem de compra (§5). */
+    orderId?: string;
   }) => { ok: boolean; lancamento?: Lancamento; pagamentos?: Pagamento[] };
   baixarPagamento: (
     id: string,
@@ -248,6 +250,7 @@ export function FinanceiroStoreProvider({ children }: { children: ReactNode }) {
           forma: input.forma,
           condicao: input.condicao,
           centros: input.centros,
+          orderId: input.orderId,
           observacoes: input.observacoes,
           retencoes: input.retencoes?.filter((r) => r.tipo && r.valor > 0),
           criadoEm: todayIso(),
@@ -352,16 +355,24 @@ export function FinanceiroStoreProvider({ children }: { children: ReactNode }) {
             },
           ],
         };
-        setState((s) => ({
-          ...s,
-          pagamentos: s.pagamentos.map((p) => (p.id === id ? next : p)),
-          contas: s.contas.map((c) =>
-            c.id === pag.contaId
-              ? { ...c, saldo: Math.round((c.saldo - baixa) * 100) / 100 }
-              : c
-          ),
-        }));
+        let contaNext: ContaBancaria | undefined;
+        setState((s) => {
+          const contas = s.contas.map((c) => {
+            if (c.id !== pag.contaId) return c;
+            contaNext = {
+              ...c,
+              saldo: Math.round((c.saldo - baixa) * 100) / 100,
+            };
+            return contaNext;
+          });
+          return {
+            ...s,
+            pagamentos: s.pagamentos.map((p) => (p.id === id ? next : p)),
+            contas,
+          };
+        });
         void dualWritePagamento(next);
+        if (contaNext) void dualWriteConta(contaNext);
         return true;
       },
       estornarPagamento: (id) => {
@@ -376,16 +387,24 @@ export function FinanceiroStoreProvider({ children }: { children: ReactNode }) {
           conciliado: false,
           historico: [],
         };
-        setState((s) => ({
-          ...s,
-          pagamentos: s.pagamentos.map((p) => (p.id === id ? next : p)),
-          contas: s.contas.map((c) =>
-            c.id === pag.contaId
-              ? { ...c, saldo: Math.round((c.saldo + estorno) * 100) / 100 }
-              : c
-          ),
-        }));
+        let contaNext: ContaBancaria | undefined;
+        setState((s) => {
+          const contas = s.contas.map((c) => {
+            if (c.id !== pag.contaId) return c;
+            contaNext = {
+              ...c,
+              saldo: Math.round((c.saldo + estorno) * 100) / 100,
+            };
+            return contaNext;
+          });
+          return {
+            ...s,
+            pagamentos: s.pagamentos.map((p) => (p.id === id ? next : p)),
+            contas,
+          };
+        });
         void dualWritePagamento(next);
+        if (contaNext) void dualWriteConta(contaNext);
         return true;
       },
       conciliarPagamento: (id) => {
@@ -413,6 +432,8 @@ export function FinanceiroStoreProvider({ children }: { children: ReactNode }) {
       baixarPagamentosLote: (ids) => {
         const set = new Set(ids);
         let n = 0;
+        const pagsNext: Pagamento[] = [];
+        const contasTouched = new Map<string, ContaBancaria>();
         setState((s) => {
           const alvos = s.pagamentos.filter(
             (p) => set.has(p.id) && p.status !== "pago"
@@ -424,15 +445,19 @@ export function FinanceiroStoreProvider({ children }: { children: ReactNode }) {
             if (!set.has(p.id) || p.status === "pago") return p;
             const baixa = Math.round((p.valor - p.valorPago) * 100) / 100;
             if (baixa <= 0) return p;
-            contas = contas.map((c) =>
-              c.id === p.contaId
-                ? { ...c, saldo: Math.round((c.saldo - baixa) * 100) / 100 }
-                : c
-            );
-            return {
+            contas = contas.map((c) => {
+              if (c.id !== p.contaId) return c;
+              const next = {
+                ...c,
+                saldo: Math.round((c.saldo - baixa) * 100) / 100,
+              };
+              contasTouched.set(c.id, next);
+              return next;
+            });
+            const nextPag: Pagamento = {
               ...p,
               valorPago: p.valor,
-              status: "pago" as PagamentoStatus,
+              status: "pago",
               pagoEm: todayIso(),
               historico: [
                 ...p.historico,
@@ -445,9 +470,13 @@ export function FinanceiroStoreProvider({ children }: { children: ReactNode }) {
                 },
               ],
             };
+            pagsNext.push(nextPag);
+            return nextPag;
           });
           return { ...s, pagamentos, contas };
         });
+        for (const p of pagsNext) void dualWritePagamento(p);
+        for (const c of contasTouched.values()) void dualWriteConta(c);
         return n;
       },
       conciliarPagamentosLote: (ids) => {

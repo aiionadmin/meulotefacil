@@ -352,6 +352,7 @@ export default function OrdensCompraPage() {
                             valor: r.payable.valor,
                             forma: "boleto",
                             condicao: "a_vista",
+                            orderId: live.id,
                             centros: [
                               live.centro.tipo === "obra"
                                 ? {

@@ -22,13 +22,10 @@ import {
   notify,
 } from "@/components/app/ModuleToolkit";
 import { EntityPicker } from "@/components/app/EntityPicker";
-import { SearchSelect } from "@/components/app/SearchSelect";
 import { canApprove } from "@/lib/alcadas/check";
 import { scTimelineFromSolicitacao } from "@/lib/compras/sc-timeline";
 import { formatDateBR } from "@/lib/masks/br";
-import { filterObrasVisiveis } from "@/lib/obras/visibilidade";
 import { useCompras } from "@/lib/store/compras-store";
-import { useObras } from "@/lib/store/obras-store";
 import { useFase1 } from "@/lib/store/fase1-store";
 import type { CentroCusto, ScStatus, Solicitacao } from "@/lib/domain/compras-types";
 import { useNovoParam } from "@/lib/ui/use-novo-param";
@@ -43,7 +40,12 @@ const TABS: { id: "todas" | ScStatus; label: string }[] = [
   { id: "recusada", label: "Recusada" },
 ];
 
-type ItemDraft = { descricao: string; unidade: string; quantidade: number };
+type ItemDraft = {
+  descricao: string;
+  unidade: string;
+  quantidade: number;
+  insumoId?: string;
+};
 
 export default function ComprasSolicitacoesPage() {
   const {
@@ -57,10 +59,8 @@ export default function ComprasSolicitacoesPage() {
     addComentarioSc,
     addArquivoSc,
     setPrevisaoEntregaSc,
-    criarCotacaoDeSc,
   } = useCompras();
-  const { state: obras } = useObras();
-  const { currentUser, state: f1, currentProfileName: perfilNome } = useFase1();
+  const { state: f1, currentProfileName: perfilNome } = useFase1();
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("todas");
   const [open, setOpen] = useNovoParam();
@@ -70,12 +70,13 @@ export default function ComprasSolicitacoesPage() {
   const [comentario, setComentario] = useState("");
   const [form, setForm] = useState({
     descricao: "",
-    centroKey: "",
+    centroId: "",
+    centro: null as CentroCusto | null,
     necessidade: new Date().toISOString().slice(0, 10),
     urgente: false,
     solicitante: "Admin Demo",
     itens: [
-      { descricao: "Item 1", unidade: "un", quantidade: 1 },
+      { descricao: "", unidade: "un", quantidade: 1 },
     ] as ItemDraft[],
   });
 
@@ -84,20 +85,11 @@ export default function ComprasSolicitacoesPage() {
     setForm((prev) => ({ ...prev, ...patch }));
   }
 
-  const centros = useMemo(() => {
-    const visiveis = filterObrasVisiveis(obras.obras, currentUser, perfilNome);
-    const list: { key: string; centro: CentroCusto }[] = visiveis.map(
-      (o) => ({
-        key: `obra:${o.id}`,
-        centro: { tipo: "obra", obraId: o.id, label: o.nome },
-      })
-    );
-    list.push({
-      key: "empresa",
-      centro: { tipo: "empresa", label: "Meu Lote Fácil" },
+  function patchItem(idx: number, patch: Partial<ItemDraft>) {
+    patchForm({
+      itens: form.itens.map((it, i) => (i === idx ? { ...it, ...patch } : it)),
     });
-    return list;
-  }, [obras.obras, currentUser, perfilNome]);
+  }
 
   const counts = useMemo(() => {
     const map: Record<string, number> = { todas: state.solicitacoes.length };
@@ -428,8 +420,16 @@ export default function ComprasSolicitacoesPage() {
                         notify("Alçada insuficiente", gate.reason);
                         return;
                       }
-                      aprovarSolicitacao(live.id);
-                      notify("Aprovada");
+                      const r = aprovarSolicitacao(live.id);
+                      if (!r.ok) {
+                        notify("Não foi possível aprovar");
+                        return;
+                      }
+                      notify(
+                        r.cotacao
+                          ? `Aprovada · cotação ${r.cotacao.numero} criada`
+                          : "Aprovada"
+                      );
                       setSelected(null);
                     }}
                   >
@@ -459,29 +459,12 @@ export default function ComprasSolicitacoesPage() {
                 </>
               ) : null}
               {live.status === "a_atender" || live.status === "em_andamento" ? (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    const cot = criarCotacaoDeSc(live.id, [
-                      {
-                        fornecedor: "Distribuidora Sul",
-                        email: "ana@sul.demo",
-                      },
-                      {
-                        fornecedor: "Materiais Campinas",
-                        email: "bruno@camp.demo",
-                      },
-                      { fornecedor: "ConstruMax", email: "carla@max.demo" },
-                    ]);
-                    if (!cot) {
-                      notify("Não foi possível criar cotação");
-                      return;
-                    }
-                    notify(`Cotação ${cot.numero} criada`);
-                    setSelected(null);
-                  }}
-                >
-                  Gerar cotação (3 forn.)
+                <Button size="sm" variant="outline" asChild>
+                  <Link href="/compras/cotacoes">
+                    {live.cotacaoIds.length
+                      ? "Abrir cotações"
+                      : "Nova cotação"}
+                  </Link>
                 </Button>
               ) : null}
               <Button size="sm" variant="outline" asChild>
@@ -502,8 +485,7 @@ export default function ComprasSolicitacoesPage() {
             notify("Informe a descrição");
             return;
           }
-          const centro = centros.find((c) => c.key === form.centroKey)?.centro;
-          if (!centro?.label) {
+          if (!form.centro?.label) {
             notify("Centro de custo é obrigatório");
             return;
           }
@@ -514,7 +496,7 @@ export default function ComprasSolicitacoesPage() {
           }
           const sc = addSolicitacao({
             descricao: form.descricao.trim(),
-            centro,
+            centro: form.centro,
             necessidade: form.necessidade,
             urgente: form.urgente,
             solicitante: form.solicitante,
@@ -529,31 +511,31 @@ export default function ComprasSolicitacoesPage() {
           setOpen(false);
           setForm({
             descricao: "",
-            centroKey: "",
+            centroId: "",
+            centro: null,
             necessidade: new Date().toISOString().slice(0, 10),
             urgente: false,
             solicitante: "Admin Demo",
-            itens: [{ descricao: "Item 1", unidade: "un", quantidade: 1 }],
+            itens: [{ descricao: "", unidade: "un", quantidade: 1 }],
           });
         }}
       >
         <Field label="Centro de custo *">
           <EntityPicker
             entity="centros_custo"
-            value={
-              form.centroKey.startsWith("obra:")
-                ? form.centroKey.slice(5)
-                : form.centroKey
-            }
+            value={form.centroId}
             onChange={(id, opt) => {
-              const tipo = opt?.data?.tipo === "empresa" ? "empresa" : "obra";
-              const key =
+              const tipo =
+                opt?.data?.tipo === "empresa" ? "empresa" : "obra";
+              const centro: CentroCusto =
                 tipo === "empresa"
-                  ? id.startsWith("empresa:")
-                    ? id
-                    : `empresa:${id}`
-                  : `obra:${id}`;
-              patchForm({ centroKey: key });
+                  ? { tipo: "empresa", label: opt?.label ?? "Empresa" }
+                  : {
+                      tipo: "obra",
+                      obraId: id,
+                      label: opt?.label ?? "Obra",
+                    };
+              patchForm({ centroId: id, centro });
             }}
             placeholder="Buscar obra ou empresa…"
           />
@@ -573,80 +555,91 @@ export default function ComprasSolicitacoesPage() {
             }
           />
         </Field>
-        <Field label="Item (insumo)">
-          <EntityPicker
-            entity="insumos"
-            valueMode="label"
-            value={form.itens[0]?.descricao ?? ""}
-            onChange={(descricao, opt) =>
-              patchForm({
-                itens: [
-                  {
-                    ...form.itens[0],
-                    descricao:
-                      opt?.label.replace(/^[^\—]+—\s*/, "") || descricao,
-                    unidade:
-                      (opt?.meta as string) ||
-                      form.itens[0]?.unidade ||
-                      "un",
-                    quantidade: form.itens[0]?.quantidade ?? 1,
-                  },
-                ],
-              })
-            }
-            placeholder="Buscar insumo…"
-          />
-        </Field>
-        <Field label="Item — descrição livre (se não achar insumo)">
-          <Input
-            value={form.itens[0]?.descricao ?? ""}
-            onChange={(e) =>
-              patchForm({ itens: [
-                  {
-                    ...form.itens[0],
-                    descricao: e.target.value,
-                    unidade: form.itens[0]?.unidade ?? "un",
-                    quantidade: form.itens[0]?.quantidade ?? 1,
-                  },
-                ],
-              })
-            }
-          />
-        </Field>
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="Unidade">
-            <Input
-              value={form.itens[0]?.unidade ?? "un"}
-              onChange={(e) =>
-                patchForm({ itens: [
-                    {
-                      ...form.itens[0],
-                      unidade: e.target.value,
-                      descricao: form.itens[0]?.descricao ?? "",
-                      quantidade: form.itens[0]?.quantidade ?? 1,
-                    },
+        <div className="space-y-3 rounded-md border border-linha/70 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              Itens (insumos) *
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                patchForm({
+                  itens: [
+                    ...form.itens,
+                    { descricao: "", unidade: "un", quantidade: 1 },
                   ],
                 })
               }
-            />
-          </Field>
-          <Field label="Quantidade">
-            <Input
-              type="number"
-              value={form.itens[0]?.quantidade ?? 1}
-              onChange={(e) =>
-                patchForm({ itens: [
-                    {
-                      ...form.itens[0],
-                      quantidade: Number(e.target.value) || 1,
-                      descricao: form.itens[0]?.descricao ?? "",
-                      unidade: form.itens[0]?.unidade ?? "un",
-                    },
-                  ],
-                })
-              }
-            />
-          </Field>
+            >
+              + Item
+            </Button>
+          </div>
+          {form.itens.map((it, idx) => (
+            <div key={idx} className="space-y-2 border-b border-linha/40 pb-3 last:border-0 last:pb-0">
+              <Field label={`Insumo ${idx + 1}`}>
+                <EntityPicker
+                  entity="insumos"
+                  value={it.insumoId ?? ""}
+                  onChange={(id, opt) =>
+                    patchItem(idx, {
+                      insumoId: id || undefined,
+                      descricao:
+                        opt?.label.replace(/^[^\—]+—\s*/, "") || it.descricao,
+                      unidade: (opt?.meta as string) || it.unidade || "un",
+                    })
+                  }
+                  placeholder="Buscar insumo…"
+                />
+              </Field>
+              <Field label="Descrição">
+                <Input
+                  value={it.descricao}
+                  onChange={(e) =>
+                    patchItem(idx, { descricao: e.target.value })
+                  }
+                />
+              </Field>
+              <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                <Field label="Unidade">
+                  <Input
+                    value={it.unidade}
+                    onChange={(e) =>
+                      patchItem(idx, { unidade: e.target.value })
+                    }
+                  />
+                </Field>
+                <Field label="Qtd">
+                  <Input
+                    type="number"
+                    value={it.quantidade}
+                    onChange={(e) =>
+                      patchItem(idx, {
+                        quantidade: Number(e.target.value) || 1,
+                      })
+                    }
+                  />
+                </Field>
+                {form.itens.length > 1 ? (
+                  <div className="flex items-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        patchForm({
+                          itens: form.itens.filter((_, i) => i !== idx),
+                        })
+                      }
+                    >
+                      ×
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          ))}
         </div>
         <label className="flex items-center gap-2 text-sm">
           <input
