@@ -30,9 +30,14 @@ import { useStorePersist } from "@/lib/persist/use-store-persist";
 import { saveSnapshot } from "@/lib/persist/snapshots";
 import { DEMO_ORG_ID } from "@/lib/persist/store-keys";
 import { isDemoToolsAllowed } from "@/lib/runtime/demo-mode";
+import {
+  newCadastroId,
+  upsertComposicao,
+  upsertInsumo,
+} from "@/lib/cadastros/repo";
 
 function uid(prefix: string) {
-  return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
+  return newCadastroId() || `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
 function todayIso() {
@@ -189,6 +194,7 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
         const row: Insumo = { ...data, id: uid("ins") };
         setState((s) => ({ ...s, insumos: [row, ...s.insumos] }));
         void dualWriteInsumo(row);
+        void upsertInsumo(row);
         return row;
       },
       updateInsumo: (id, patch) => {
@@ -197,7 +203,10 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
             i.id === id ? { ...i, ...patch } : i
           );
           const next = insumos.find((i) => i.id === id);
-          if (next) void dualWriteInsumo(next);
+          if (next) {
+            void dualWriteInsumo(next);
+            void upsertInsumo(next);
+          }
           return { ...s, insumos };
         });
       },
@@ -207,7 +216,10 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
             i.id === id ? { ...i, favorito: !i.favorito } : i
           );
           const next = insumos.find((i) => i.id === id);
-          if (next) void dualWriteInsumo(next);
+          if (next) {
+            void dualWriteInsumo(next);
+            void upsertInsumo(next);
+          }
           return { ...s, insumos };
         });
       },
@@ -215,6 +227,7 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
         const row: Composicao = { ...data, id: uid("comp") };
         setState((s) => ({ ...s, composicoes: [row, ...s.composicoes] }));
         void dualWriteComposicao(row);
+        void upsertComposicao(row);
         return row;
       },
       addObra: (data) => {

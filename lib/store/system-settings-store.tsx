@@ -101,6 +101,15 @@ export function SystemSettingsStoreProvider({
             : [...s.indices, { ...def, codigo }];
           return mergeSystemSettings(s, { indices });
         });
+        void import("@/lib/cadastros/repo").then((m) =>
+          m.upsertIndice({
+            id: codigo,
+            codigo,
+            nome: def.nome.trim(),
+            fonte: def.abreviatura || undefined,
+            ativo: def.ativo !== false,
+          })
+        );
         return null;
       },
       removeIndex: (codigo) => {
@@ -113,6 +122,14 @@ export function SystemSettingsStoreProvider({
               : s.indicePadrao;
           return mergeSystemSettings(s, { indices, indicePadrao });
         });
+        void import("@/lib/cadastros/repo").then((m) =>
+          m.upsertIndice({
+            id: codigo,
+            codigo,
+            nome: codigo,
+            ativo: false,
+          })
+        );
         return null;
       },
       updateEncargos: (patch) =>

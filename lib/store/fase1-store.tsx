@@ -26,9 +26,17 @@ import { DEMO_ORG_ID } from "@/lib/persist/store-keys";
 import { recordAudit } from "@/lib/audit/client-audit";
 import { can, type PermissionFlags } from "@/lib/permissions/routines";
 import { isDemoToolsAllowed } from "@/lib/runtime/demo-mode";
+import { loadFase1CadastrosFromTables } from "@/lib/cadastros/load";
+import {
+  newCadastroId,
+  softDeletePessoa,
+  upsertEmpresa,
+  upsertPessoa,
+  upsertUsuario,
+} from "@/lib/cadastros/repo";
 
 function uid(prefix: string) {
-  return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
+  return newCadastroId() || `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
 type Fase1Api = {
@@ -85,6 +93,7 @@ export function Fase1StoreProvider({ children }: { children: ReactNode }) {
         ? saved.permissions
         : seed.permissions,
     }),
+    loadTables: loadFase1CadastrosFromTables,
   });
 
   const pushAudit = useCallback(
@@ -167,6 +176,7 @@ export function Fase1StoreProvider({ children }: { children: ReactNode }) {
       saveOrganization: (org) => {
         const antes = state.organization;
         setState((s) => ({ ...s, organization: org }));
+        void upsertEmpresa(org);
         pushAudit("Configurações > Empresa", "alterar", {
           registroTipo: "organization",
           registroId: org.id,
@@ -181,6 +191,7 @@ export function Fase1StoreProvider({ children }: { children: ReactNode }) {
           createdAt: new Date().toISOString(),
         };
         setState((s) => ({ ...s, people: [person, ...s.people] }));
+        void upsertPessoa(person);
         pushAudit("Cadastros > Pessoas", "criar", {
           registroTipo: "person",
           registroId: person.id,
@@ -190,15 +201,17 @@ export function Fase1StoreProvider({ children }: { children: ReactNode }) {
       },
       updatePerson: (id, patch) => {
         const antes = state.people.find((p) => p.id === id);
+        const next = { ...antes, ...patch } as Person;
         setState((s) => ({
           ...s,
           people: s.people.map((p) => (p.id === id ? { ...p, ...patch } : p)),
         }));
+        if (antes) void upsertPessoa({ ...antes, ...patch });
         pushAudit("Cadastros > Pessoas", "alterar", {
           registroTipo: "person",
           registroId: id,
           antes,
-          depois: { ...antes, ...patch },
+          depois: next,
         });
       },
       softDeletePerson: (id) => {
@@ -209,6 +222,7 @@ export function Fase1StoreProvider({ children }: { children: ReactNode }) {
             p.id === id ? { ...p, status: "inativo" } : p
           ),
         }));
+        void softDeletePessoa(id);
         pushAudit("Cadastros > Pessoas", "excluir", {
           registroTipo: "person",
           registroId: id,
@@ -221,6 +235,7 @@ export function Fase1StoreProvider({ children }: { children: ReactNode }) {
       addUser: (data) => {
         const user: AppUser = { ...data, id: uid("u") };
         setState((s) => ({ ...s, users: [user, ...s.users] }));
+        void upsertUsuario(user);
         pushAudit("Configurações > Usuários", "criar", {
           registroTipo: "user",
           registroId: user.id,
@@ -234,6 +249,7 @@ export function Fase1StoreProvider({ children }: { children: ReactNode }) {
           ...s,
           users: s.users.map((u) => (u.id === id ? { ...u, ...patch } : u)),
         }));
+        if (antes) void upsertUsuario({ ...antes, ...patch });
         pushAudit("Configurações > Usuários", "alterar", {
           registroTipo: "user",
           registroId: id,
