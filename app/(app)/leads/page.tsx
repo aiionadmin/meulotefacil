@@ -17,7 +17,6 @@ import {
 } from "@/components/app/ModuleToolkit";
 import { ProcessBoard } from "@/components/kanban/ProcessBoard";
 import { EntityPicker } from "@/components/app/EntityPicker";
-import { useServerPage } from "@/lib/ui/use-server-page";
 import { useFluxo } from "@/lib/store/fluxo-store";
 import { useCarteira } from "@/lib/store/carteira-store";
 import { useEmpresa } from "@/lib/empresa/context";
@@ -123,12 +122,6 @@ export default function LeadsPage() {
   const [q, setQ] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<LeadForm>(EMPTY_FORM);
-  const server = useServerPage({
-    url: "/api/list/leads",
-    page: 1,
-    pageSize: 25,
-  });
-
   const developments = useMemo(
     () => scopedDevelopments(carteira.developments),
     [scopedDevelopments, carteira.developments]
@@ -293,12 +286,9 @@ export default function LeadsPage() {
               .length,
           },
           {
-            label: "API B17",
-            value: server.loading
-              ? "…"
-              : server.data
-                ? `${server.data.total} · ${Math.round(server.data.elapsedMs ?? 0)}ms`
-                : (server.error ?? "—"),
+            label: "Novo contato",
+            value: activeLeads.filter((l) => l.etapa === "novo_contato")
+              .length,
           },
         ]}
       />

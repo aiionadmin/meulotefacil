@@ -28,7 +28,6 @@ import {
 import { formatBRL, formatDateBR } from "@/lib/masks/br";
 import { downloadExcel, downloadTextTemplate } from "@/lib/export/list-export";
 import { parseCnab400Retorno } from "@/lib/cnab/retorno";
-import { useServerPage } from "@/lib/ui/use-server-page";
 import { useCarteira } from "@/lib/store/carteira-store";
 import { useEmpresa } from "@/lib/empresa/context";
 import { useNovoParam } from "@/lib/ui/use-novo-param";
@@ -85,13 +84,6 @@ export default function BoletosPage() {
     novoRan.current = true;
     setOpenNovo(true);
   }, [setOpenNovo]);
-  const server = useServerPage({
-    url: "/api/list/boletos",
-    page: 1,
-    pageSize: 25,
-    q,
-  });
-
   const developments = useMemo(
     () => scopedDevelopments(state.developments),
     [scopedDevelopments, state.developments]
@@ -261,22 +253,18 @@ export default function BoletosPage() {
 
       <KpiGrid
         items={[
-          { label: "Boletos", value: state.bankSlips.length },
+          { label: "Boletos", value: filtered.length },
           {
             label: "Gerados",
-            value: state.bankSlips.filter((b) => b.status === "gerado").length,
+            value: filtered.filter((b) => b.status === "gerado").length,
           },
           {
             label: "Em remessa",
-            value: state.bankSlips.filter((b) => b.status === "remessa").length,
+            value: filtered.filter((b) => b.status === "remessa").length,
           },
           {
-            label: "API B17",
-            value: server.loading
-              ? "…"
-              : server.data
-                ? `${server.data.total} · ${Math.round(server.data.elapsedMs ?? 0)}ms`
-                : server.error ?? "—",
+            label: "Pagos",
+            value: filtered.filter((b) => b.status === "pago").length,
           },
         ]}
       />

@@ -20,6 +20,8 @@ import { useObras } from "@/lib/store/obras-store";
 import { useCompras } from "@/lib/store/compras-store";
 import { useFinanceiro } from "@/lib/store/financeiro-store";
 import { useFluxo } from "@/lib/store/fluxo-store";
+import { useFase1 } from "@/lib/store/fase1-store";
+import { filterObrasVisiveis } from "@/lib/obras/visibilidade";
 
 export default function DashboardGerencialPage() {
   const { state: cart } = useCarteira();
@@ -27,8 +29,14 @@ export default function DashboardGerencialPage() {
   const { state: compras } = useCompras();
   const { fluxoMensal, state: fin } = useFinanceiro();
   const { state: fluxo } = useFluxo();
+  const { currentUser, currentProfileName: perfilNome } = useFase1();
   const { selectedId, filterByEmpresa, filterByDevelopmentEmpresa } =
     useEmpresa();
+
+  const obrasVisiveis = useMemo(
+    () => filterObrasVisiveis(obras.obras, currentUser, perfilNome),
+    [obras.obras, currentUser, perfilNome]
+  );
 
   const developments = useMemo(
     () => filterByEmpresa(cart.developments),
@@ -164,17 +172,26 @@ export default function DashboardGerencialPage() {
 
       <ModuleSection title="Obras · orçado × realizado × físico">
         <ul className="space-y-1 text-sm">
-          {obras.obras.map((o) => (
-            <li key={o.id} className="flex justify-between border-b py-1">
-              <Link href={`/obras/${o.id}`} className="hover:text-brand-orange">
-                {o.nome}
-              </Link>
-              <span>
-                {formatBRL(o.orcado)} → {formatBRL(o.realizado)} ·{" "}
-                {Math.round(o.fisicoPct)}%
-              </span>
+          {obrasVisiveis.length === 0 ? (
+            <li className="text-muted-foreground py-1">
+              Nenhuma obra visível
             </li>
-          ))}
+          ) : (
+            obrasVisiveis.map((o) => (
+              <li key={o.id} className="flex justify-between border-b py-1">
+                <Link
+                  href={`/obras/${o.id}`}
+                  className="hover:text-brand-orange"
+                >
+                  {o.nome}
+                </Link>
+                <span>
+                  {formatBRL(o.orcado)} → {formatBRL(o.realizado)} ·{" "}
+                  {Math.round(o.fisicoPct)}%
+                </span>
+              </li>
+            ))
+          )}
         </ul>
       </ModuleSection>
 

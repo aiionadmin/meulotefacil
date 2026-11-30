@@ -18,7 +18,6 @@ import {
   notify,
 } from "@/components/app/ModuleToolkit";
 import { formatDateBR } from "@/lib/masks/br";
-import { useServerPage } from "@/lib/ui/use-server-page";
 import { useParte5 } from "@/lib/store/parte5-store";
 import type {
   Demanda,
@@ -58,12 +57,6 @@ export default function DemandasPage() {
     () => peopleOptions(fase1.people, ["cliente", "comprador"]),
     [fase1.people]
   );
-  const server = useServerPage({
-    url: "/api/list/demandas",
-    page: 1,
-    pageSize: 25,
-    q,
-  });
   const [form, setForm] = useState({
     tipoId: "",
     empreendimentoId: "",
@@ -75,12 +68,6 @@ export default function DemandasPage() {
   });
 
   const hoje = new Date().toISOString().slice(0, 10);
-  const atrasadas = state.demandas.filter(
-    (d) =>
-      d.prazo < hoje &&
-      d.status !== "concluida" &&
-      d.status !== "cancelada"
-  ).length;
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -99,6 +86,13 @@ export default function DemandasPage() {
         .includes(term)
     );
   }, [state.demandas, q]);
+
+  const atrasadas = filtered.filter(
+    (d) =>
+      d.prazo < hoje &&
+      d.status !== "concluida" &&
+      d.status !== "cancelada"
+  ).length;
 
   const tipoNome = useCallback(
     (id: string) =>
@@ -146,22 +140,14 @@ export default function DemandasPage() {
         items={[
           {
             label: "Abertas",
-            value: state.demandas.filter((d) => d.status === "aberta").length,
+            value: filtered.filter((d) => d.status === "aberta").length,
           },
           {
             label: "Em execução",
-            value: state.demandas.filter((d) => d.status === "em_execucao")
-              .length,
+            value: filtered.filter((d) => d.status === "em_execucao").length,
           },
           { label: "Atrasadas", value: atrasadas },
-          {
-            label: "API B17",
-            value: server.loading
-              ? "…"
-              : server.data
-                ? `${server.data.total} · ${Math.round(server.data.elapsedMs ?? 0)}ms`
-                : server.error ?? "—",
-          },
+          { label: "Na lista", value: filtered.length },
         ]}
       />
 
