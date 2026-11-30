@@ -1,6 +1,5 @@
 import type { ComprasState } from "./compras-types";
 
-export const COMPRAS_STORAGE_KEY = "mlf-compras-store-v1";
 
 export function seedCompras(): ComprasState {
   return {

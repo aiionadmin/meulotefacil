@@ -123,7 +123,7 @@ export default function DemandasPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Demandas"
-        description="Pedidos operacionais — Kanban | Lista com ações em lote (C15)."
+        description="Pedidos operacionais — Kanban | Lista com ações em lote."
         actions={
           <>
             <Button size="sm" variant="outline" asChild>

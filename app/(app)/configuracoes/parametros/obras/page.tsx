@@ -29,7 +29,7 @@ export default function ParametrosObrasPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Obras"
-        description="D11 — expediente, BDI, arredondamento e modelo de proposta."
+        description="Expediente, BDI, arredondamento e modelo de proposta."
         actions={
           <Button
             size="sm"

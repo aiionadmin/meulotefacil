@@ -230,7 +230,7 @@ export default function PagamentosPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Pagamentos"
-        description="Kanban | Lista (C19) — lançamento, baixa parcial e estorno."
+        description="Kanban | Lista — lançamento, baixa parcial e estorno."
         actions={
           <>
             <Button size="sm" variant="outline" asChild>

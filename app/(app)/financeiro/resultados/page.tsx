@@ -42,7 +42,7 @@ export default function ResultadosPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Resultados"
-        description="G17 — demonstrativo mensal por grupo, regime de caixa ou competência."
+        description="Demonstrativo mensal por grupo, regime de caixa ou competência."
         actions={
           <>
             <Button size="sm" variant="outline" asChild>

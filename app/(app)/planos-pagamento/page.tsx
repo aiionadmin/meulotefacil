@@ -30,7 +30,7 @@ export default function PlanosPagamentoPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Planos de pagamento"
-        description="Cadastro e consulta de planos — lista filtrável (C14/C16)."
+        description="Cadastro e consulta de planos — lista filtrável."
         actions={
           <Button size="sm" onClick={() => setOpen(true)}>
             Novo plano

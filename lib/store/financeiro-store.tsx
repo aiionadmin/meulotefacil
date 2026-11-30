@@ -204,6 +204,7 @@ export function FinanceiroStoreProvider({ children }: { children: ReactNode }) {
     setState,
     seed: seedFinanceiro,
     loadTables: loadFinanceiroFromTables,
+    sourceOfTruth: "tables",
   });
 
   const api = useMemo<FinanceiroApi>(

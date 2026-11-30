@@ -1301,7 +1301,7 @@ export default function EmpreendimentosPage() {
       <FormDialog
         open={openImport}
         onOpenChange={setOpenImport}
-        title="Importar quadras e lotes (C04)"
+        title="Importar quadras e lotes"
         onSubmit={() => {
           if (!importPreview || !importDevId) {
             notify("Carregue o arquivo e selecione o empreendimento");

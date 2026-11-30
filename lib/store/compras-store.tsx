@@ -119,6 +119,7 @@ export function ComprasStoreProvider({ children }: { children: ReactNode }) {
     setState,
     seed: seedCompras,
     loadTables: loadComprasFromTables,
+    sourceOfTruth: "tables",
   });
 
   const api = useMemo<ComprasApi>(

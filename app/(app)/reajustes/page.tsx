@@ -65,7 +65,7 @@ export default function ReajustesPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Reajuste e operações"
-        description="Correção monetária anual com mês-base, resíduos e histórico (H18)."
+        description="Correção monetária anual com mês-base, resíduos e histórico."
         actions={
           <>
             <Button size="sm" variant="outline" onClick={() => setOpOpen(true)}>

@@ -157,7 +157,7 @@ export default function BoletosPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Boletos e remessa"
-        description="Emissão, remessa CNAB e retorno — Kanban | Lista (C19)."
+        description="Emissão, remessa CNAB e retorno — Kanban | Lista."
         actions={
           <>
             <Button

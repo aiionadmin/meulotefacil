@@ -39,7 +39,7 @@ export default function JuridicoPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Processos judiciais"
-        description="Ações, prazos e advogado — Kanban | Lista (C19)."
+        description="Ações, prazos e advogado — Kanban | Lista."
         actions={
           <Button size="sm" variant="outline" asChild>
             <Link href="/cobranca">Voltar à cobrança</Link>

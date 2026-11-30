@@ -77,7 +77,7 @@ export default function DocumentosPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Documentos do morador"
-        description="Kanban | Lista por status (C19). Uploads entram em Arquivos."
+        description="Kanban | Lista por status. Uploads entram em Arquivos."
       />
       <KpiGrid
         items={[

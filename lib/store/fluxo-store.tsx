@@ -190,6 +190,8 @@ export function FluxoStoreProvider({ children }: { children: ReactNode }) {
     setState,
     seed: unifiedFluxoSeed,
     loadTables: loadFluxoFromTables,
+    // Leads/propostas em tabelas; cobrança/jurídico ainda snapshot
+    sourceOfTruth: "snapshot",
   });
 
   const api = useMemo<FluxoApi>(

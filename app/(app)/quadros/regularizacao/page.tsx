@@ -36,7 +36,7 @@ export default function QuadroRegularizacaoPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Quadro: regularização e escritura"
-        description="Só avança (C06/C22). Arraste para trás é bloqueado."
+        description="Só avança. Arraste para trás é bloqueado."
         actions={
           <Button size="sm" variant="outline" asChild>
             <Link href="/processos">Processos</Link>

@@ -68,7 +68,7 @@ export default function RelatoriosPage() {
         </Button>
       </ModuleSection>
 
-      <ModuleSection title="Relatórios financeiros LoteWin (H26)">
+      <ModuleSection title="Relatórios financeiros LoteWin">
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
@@ -314,7 +314,7 @@ export default function RelatoriosPage() {
         </div>
       </ModuleSection>
 
-      <ModuleSection title="Relatórios financeiros (réplica)">
+      <ModuleSection title="Relatórios financeiros">
         <div className="mb-3 flex flex-wrap gap-2">
           <input
             className="h-9 max-w-xs rounded-md border border-input bg-white px-3 text-sm"
@@ -447,7 +447,7 @@ export default function RelatoriosPage() {
         </div>
       </ModuleSection>
 
-      <ModuleSection title="Relatórios de compras (E15)">
+      <ModuleSection title="Relatórios de compras">
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
@@ -520,7 +520,7 @@ export default function RelatoriosPage() {
         </div>
       </ModuleSection>
 
-      <ModuleSection title="Relatórios técnicos LoteWin (H27)">
+      <ModuleSection title="Relatórios técnicos LoteWin">
         <div className="flex flex-wrap gap-2">
           {(
             [

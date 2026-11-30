@@ -61,7 +61,7 @@ function TarefasInner() {
     <div className="space-y-6">
       <ModuleHeader
         title="Minhas tarefas"
-        description="Kanban | Lista (C19), por prazo e prioridade."
+        description="Kanban | Lista, por prazo e prioridade."
         actions={
           <Button size="sm" onClick={() => setOpen(true)}>
             Nova tarefa

@@ -27,7 +27,7 @@ export default function ParametrosReajustePage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Reajuste"
-        description="Índice padrão, mês-base anual, resíduo e desfazer (H18)."
+        description="Índice padrão, mês-base anual, resíduo e desfazer."
         actions={
           <Button
             size="sm"

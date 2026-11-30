@@ -77,7 +77,7 @@ export default function DocumentosContratoPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Documentos do contrato"
-        description="H14 — modelos LoteWin; contratos filtrados pela empresa (C01)."
+        description="Modelos LoteWin; contratos filtrados pela empresa."
         actions={
           <div className="w-[240px]">
             <SearchSelect

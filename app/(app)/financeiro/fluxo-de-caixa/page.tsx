@@ -67,7 +67,7 @@ export default function FluxoCaixaPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Fluxo de Caixa"
-        description="G16 — matriz plano × período, realizado e previsto, saldo inicial."
+        description="Matriz plano × período, realizado e previsto, saldo inicial."
         actions={
           <>
             <Button size="sm" variant="outline" asChild>

@@ -83,7 +83,7 @@ export default function DespesasEmpreendimentoPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Despesas do empreendimento"
-        description="H24 — custos rateados; filtro por empresa (C01) e lista (C14/C15)."
+        description="Custos rateados; filtro por empresa e lista."
         actions={
           <>
             <Button

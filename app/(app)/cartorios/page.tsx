@@ -53,7 +53,7 @@ export default function CartoriosPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Cartórios e escrituras"
-        description="H25 — cadastro de cartórios e controle de escrituras por contrato."
+        description="Cadastro de cartórios e controle de escrituras por contrato."
         actions={
           <>
             <Button

@@ -82,7 +82,7 @@ export default function UsuariosConfigPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Usuários"
-        description="J02 — perfil, usuário-chave e visibilidade de empresas, empreendimentos e obras."
+        description="Perfil, usuário-chave e visibilidade de empresas, empreendimentos e obras."
         actions={
           <Button size="sm" onClick={openCreate}>
             Novo usuário
@@ -292,7 +292,7 @@ export default function UsuariosConfigPage() {
           />
           Usuário-chave
         </label>
-        <Field label="Visibilidade de empresas (J02)">
+        <Field label="Visibilidade de empresas">
           <label className="mb-2 flex items-center gap-2 text-sm">
             <input
               type="checkbox"

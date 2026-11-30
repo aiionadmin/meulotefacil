@@ -1,8 +1,7 @@
 import type { Fase1State } from "./fase1-types";
 import { defaultPermissionsForProfile } from "@/lib/permissions/routines";
 
-/** @deprecated A01 — persistência via store_snapshots, não localStorage. */
-export const FASE1_STORAGE_KEY = "mlf-fase1-store-v1";
+/** localStorage `mlf-*-store-v1` removido (Etapa 9). Persistência: tabelas + snapshot residual. */
 
 export function seedFase1(): Fase1State {
   const orgId = "org-demo";

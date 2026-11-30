@@ -23,8 +23,21 @@ import { releaseDialogLock } from "@/lib/ui/release-dialog-lock";
 
 const MAX_ATTACH_BYTES = 10 * 1024 * 1024;
 
+const ERROR_RE =
+  /^(não|nao|falha|erro|obrigat|informe (o|a|os|as|ao)|selecione|preencha|bloquead|insuficiente|impossí|impossiv|inválid|invalid|já existe|ja existe|sem cadastro|não exclu|nao exclu|xlsx invál|código,? descrição)/i;
+
+/** Toast de sucesso (padrão). */
 export function notify(message: string, description?: string) {
+  if (ERROR_RE.test(message.trim())) {
+    toast.error(message, { description });
+    return;
+  }
   toast.success(message, { description });
+}
+
+/** Toast de erro explícito (§8). */
+export function notifyError(message: string, description?: string) {
+  toast.error(message, { description });
 }
 
 export function FilterBar({
@@ -327,7 +340,7 @@ export function AttachDropZone({
   );
 }
 
-/** Painel lateral com formulário (réplica Mais Controle). */
+/** Painel lateral com formulário. */
 export function FormSheet({
   open,
   onOpenChange,

@@ -94,6 +94,8 @@ export function Fase1StoreProvider({ children }: { children: ReactNode }) {
         : seed.permissions,
     }),
     loadTables: loadFase1CadastrosFromTables,
+    // Pessoas/usuários nas tabelas; tasks/lookups ainda residuais em snapshot
+    sourceOfTruth: "snapshot",
   });
 
   const pushAudit = useCallback(

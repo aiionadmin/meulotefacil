@@ -67,7 +67,7 @@ export default function PreLancamentosPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Pré-lançamentos"
-        description="Kanban | Lista (C19) — despesa com comprovante aguarda revisão."
+        description="Kanban | Lista — despesa com comprovante aguarda revisão."
         actions={
           <>
             <Button size="sm" variant="outline" asChild>

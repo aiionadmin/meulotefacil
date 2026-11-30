@@ -73,7 +73,7 @@ export default function FiscalPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Fiscal e contábil"
-        description="NFe/NFSe por status — Kanban | Lista (C19). DIMOB/SPED sob demanda."
+        description="NFe/NFSe por status — Kanban | Lista. DIMOB/SPED sob demanda."
       />
 
       <KpiGrid
@@ -263,7 +263,7 @@ export default function FiscalPage() {
           ]}
         />
         <p className="mt-2 text-xs text-muted-foreground">
-          H28 — arquivos gerados com a empresa do seletor da barra (
+          Arquivos gerados com a empresa do seletor da barra (
           {selectedId === "todas" ? "consolidado" : empresaNome}).
         </p>
       </ModuleSection>

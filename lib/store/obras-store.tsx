@@ -128,6 +128,7 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
     setState,
     seed: seedObras,
     loadTables: loadObrasFromTables,
+    sourceOfTruth: "tables",
   });
 
   const api = useMemo<ObrasApi>(() => {

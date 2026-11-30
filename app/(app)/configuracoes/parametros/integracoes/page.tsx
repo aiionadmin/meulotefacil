@@ -74,7 +74,7 @@ export default function ParametrosIntegracoesPage() {
               ? "Desligada"
               : ch.provider === "none"
                 ? "Sem provedor"
-                : "Provedor marcado (stub)";
+                : "Provedor marcado";
           return (
             <ModuleSection key={c.kind} title={c.title}>
               <p className="mb-3 text-sm text-muted-foreground">{c.desc}</p>

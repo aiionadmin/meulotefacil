@@ -45,7 +45,7 @@ export default function VeiculosComunicacaoPage() {
     <div className="space-y-6">
       <ModuleHeader
         title="Veículos de comunicação"
-        description="H13 — origem da venda; lista filtrável (C14/C15). Fonte: Supabase."
+        description="origem da venda; lista filtrável. Fonte: Supabase."
         actions={
           <>
             <Button

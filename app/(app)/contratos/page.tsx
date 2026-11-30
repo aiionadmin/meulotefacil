@@ -117,7 +117,7 @@ function ContratosInner() {
     <div className="space-y-6">
       <ModuleHeader
         title="Contratos"
-        description="Nascem da proposta aprovada (C12). Kanban por situação."
+        description="Nascem da proposta aprovada. Kanban por situação."
         actions={
           <>
             <FichaFinanceiraButton href="/carteira" />
