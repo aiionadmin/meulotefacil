@@ -16,7 +16,7 @@ import {
   notify,
 } from "@/components/app/ModuleToolkit";
 import { ProcessBoard } from "@/components/kanban/ProcessBoard";
-import { SearchSelect } from "@/components/app/SearchSelect";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { useServerPage } from "@/lib/ui/use-server-page";
 import { useFluxo } from "@/lib/store/fluxo-store";
 import { useCarteira } from "@/lib/store/carteira-store";
@@ -32,9 +32,6 @@ import {
   type GeoEmpFilterValues,
 } from "@/components/app/GeoEmpFilters";
 import { FilterBar } from "@/components/app/ModuleToolkit";
-import { useFase1 } from "@/lib/store/fase1-store";
-import { peopleOptions } from "@/lib/ui/people-options";
-
 type LeadForm = {
   nome: string;
   telefone: string;
@@ -115,7 +112,6 @@ function leadToForm(l: Lead): LeadForm {
 export default function LeadsPage() {
   const { state, addLead, updateLead, removeLead, moveLead } = useFluxo();
   const { state: carteira } = useCarteira();
-  const { state: fase1 } = useFase1();
   const {
     selectedId,
     scopedDevelopments,
@@ -127,10 +123,6 @@ export default function LeadsPage() {
   const [q, setQ] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<LeadForm>(EMPTY_FORM);
-  const corretorOpts = useMemo(
-    () => peopleOptions(fase1.people, "corretor"),
-    [fase1.people]
-  );
   const server = useServerPage({
     url: "/api/list/leads",
     page: 1,
@@ -510,36 +502,34 @@ export default function LeadsPage() {
           </select>
         </Field>
         <Field label="Campanha">
-          <Input
+          <EntityPicker
+            entity="veiculos_comunicacao"
+            valueMode="label"
             value={form.campanha}
-            onChange={(e) => setForm({ ...form, campanha: e.target.value })}
+            onChange={(campanha) => setForm({ ...form, campanha })}
+            placeholder="Buscar campanha / veículo…"
           />
         </Field>
         <Field label="Corretor">
-          <SearchSelect
+          <EntityPicker
+            entity="pessoas"
+            papel="corretor"
+            valueMode="label"
             value={form.corretor}
             onChange={(corretor) => setForm({ ...form, corretor })}
-            options={corretorOpts}
             placeholder="Selecionar corretor cadastrado…"
           />
-          {corretorOpts.length === 0 ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Cadastre em{" "}
-              <Link className="underline" href="/cadastros/corretores">
-                Corretores
-              </Link>
-            </p>
-          ) : null}
         </Field>
         <Field label="Empreendimento de interesse">
-          <SearchSelect
-            options={developments.map((d) => ({
-              value: d.nome,
-              label: d.nome,
-              meta: d.modalidade,
-            }))}
+          <EntityPicker
+            entity="empreendimentos"
+            valueMode="label"
             value={form.empInteresse}
-            onChange={(v) => setForm({ ...form, empInteresse: v })}
+            onChange={(empInteresse) => setForm({ ...form, empInteresse })}
+            placeholder="Buscar empreendimento…"
+            filterOption={(o) =>
+              developments.some((d) => d.id === o.id || d.nome === o.label)
+            }
           />
         </Field>
         <Field label="Finalidade">
@@ -585,12 +575,25 @@ export default function LeadsPage() {
             <Input
               placeholder="Cidade"
               value={form.cidade}
-              onChange={(e) => setForm({ ...form, cidade: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, cidade: e.target.value, bairro: "" })
+              }
             />
-            <Input
-              placeholder="Bairro"
+            <EntityPicker
+              className="flex-1"
+              entity="nucleos"
+              valueMode="label"
               value={form.bairro}
-              onChange={(e) => setForm({ ...form, bairro: e.target.value })}
+              cidade={form.cidade || undefined}
+              onChange={(bairro, opt) =>
+                setForm({
+                  ...form,
+                  bairro,
+                  cidade:
+                    (opt?.data?.cidade as string | undefined) || form.cidade,
+                })
+              }
+              placeholder="Buscar bairro / núcleo…"
             />
           </div>
         </Field>

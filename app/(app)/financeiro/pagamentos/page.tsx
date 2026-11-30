@@ -20,6 +20,7 @@ import {
   notify,
 } from "@/components/app/ModuleToolkit";
 import { ProcessBoard } from "@/components/kanban/ProcessBoard";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { SearchSelect } from "@/components/app/SearchSelect";
 import { canApprove } from "@/lib/alcadas/check";
 import { formatBRL, formatDateBR } from "@/lib/masks/br";
@@ -72,13 +73,7 @@ export default function PagamentosPage() {
     [obrasState.obras, currentUser, perfilNome]
   );
   const favorecidoOpts = useMemo(
-    () =>
-      peopleOptions(f1.people, [
-        "fornecedor",
-        "profissional",
-        "cliente",
-        "comprador",
-      ]),
+    () => peopleOptions(f1.people, ["fornecedor", "profissional"]),
     [f1.people]
   );
   const pagadorOpts = useMemo(() => {
@@ -700,37 +695,21 @@ export default function PagamentosPage() {
           />
         </Field>
         <Field label="Favorecido *">
-          <SearchSelect
+          <EntityPicker
+            entity="pessoas"
+            papel={["fornecedor", "profissional"]}
+            valueMode="label"
             value={form.favorecido}
             onChange={(favorecido) => patchForm({ favorecido })}
-            options={favorecidoOpts}
-            placeholder="Selecionar favorecido cadastrado…"
+            placeholder="Selecionar fornecedor…"
           />
-          {favorecidoOpts.length === 0 ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Cadastre em{" "}
-              <Link className="underline" href="/cadastros/fornecedores">
-                Fornecedores
-              </Link>{" "}
-              /{" "}
-              <Link className="underline" href="/cadastros/pessoas">
-                Pessoas
-              </Link>
-            </p>
-          ) : null}
         </Field>
         <Field label="Categoria *">
-          <SearchSelect
+          <EntityPicker
+            entity="categorias_financeiras"
             value={form.categoriaId}
             onChange={(categoriaId) => patchForm({ categoriaId })}
             placeholder="Buscar categoria…"
-            options={state.categorias
-              .filter((c) => c.ativo)
-              .map((c) => ({
-                value: c.id,
-                label: c.nome,
-                meta: c.planoId,
-              }))}
           />
         </Field>
         <Field label="Pagador *">
@@ -742,17 +721,11 @@ export default function PagamentosPage() {
           />
         </Field>
         <Field label="Conta *">
-          <SearchSelect
+          <EntityPicker
+            entity="contas_bancarias"
             value={form.contaId}
             onChange={(contaId) => patchForm({ contaId })}
             placeholder="Buscar conta…"
-            options={state.contas
-              .filter((c) => c.ativa)
-              .map((c) => ({
-                value: c.id,
-                label: c.nome,
-                meta: c.banco,
-              }))}
           />
         </Field>
         <div className="grid grid-cols-2 gap-2">
@@ -849,10 +822,11 @@ export default function PagamentosPage() {
               </Field>
               {form.centroTipo === "obra" ? (
                 <Field label="Obra *">
-                  <SearchSelect
+                  <EntityPicker
+                    entity="obras"
+                    finalidade="financeiro"
                     value={form.obraId}
-                    onChange={(obraId) => {
-                      const o = obrasVisiveis.find((x) => x.id === obraId);
+                    onChange={(obraId, opt) => {
                       const nodes = obrasState.nodes.filter(
                         (n) => n.obraId === obraId
                       );
@@ -860,18 +834,16 @@ export default function PagamentosPage() {
                       const firstItem = nodes.find((n) => n.kind === "item");
                       patchForm({
                         obraId,
-                        centroLabel: o?.nome ?? form.centroLabel,
+                        centroLabel:
+                          opt?.label.split(" — ").slice(1).join(" — ") ||
+                          opt?.label ||
+                          form.centroLabel,
                         etapaId:
                           abrirEtapas && firstEtapa ? firstEtapa.id : "",
                         itemId: abrirEtapas && firstItem ? firstItem.id : "",
                       });
                     }}
                     placeholder="Buscar obra…"
-                    options={obrasVisiveis.map((o) => ({
-                      value: o.id,
-                      label: o.nome,
-                      meta: o.codigo,
-                    }))}
                   />
                 </Field>
               ) : null}

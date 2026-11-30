@@ -25,6 +25,7 @@ import type {
 } from "@/lib/domain/obras-types";
 import { useNovoParam } from "@/lib/ui/use-novo-param";
 import { custoLinha } from "@/lib/money/orcamento";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { SearchSelect } from "@/components/app/SearchSelect";
 import {
   peopleOptions,
@@ -317,14 +318,16 @@ export default function OrcamentosPage() {
         }}
       >
         <Field label="Obra *">
-          <SearchSelect
+          <EntityPicker
+            entity="obras"
+            finalidade="financeiro"
             value={novaObraId}
             onChange={(id) => {
               setNovaObraId(id);
               setFormDirty(true);
             }}
-            options={obraOptsNovo}
             placeholder="Selecionar obra financeira…"
+            createHref="/obras?novo=1&finalidade=financeiro"
           />
           {obraOptsNovo.length === 0 ? (
             <p className="mt-1 text-xs text-muted-foreground">
@@ -365,6 +368,26 @@ export default function OrcamentosPage() {
               />
             </Field>
           </div>
+          <Field label="Insumo / composição">
+            <EntityPicker
+              entity="insumos"
+              valueMode="label"
+              value={form.itemDescricao}
+              onChange={(label, opt) => {
+                const descricao =
+                  opt?.label.replace(/^[^\—]+—\s*/, "") || label;
+                patchForm({
+                  itemDescricao: descricao,
+                  itemCodigo:
+                    form.itemCodigo ||
+                    (opt?.label.split(" — ")[0] ?? form.itemCodigo),
+                  itemUnidade:
+                    (opt?.meta as string) || form.itemUnidade || "un",
+                });
+              }}
+              placeholder="Buscar insumo…"
+            />
+          </Field>
           <Field label="Descrição">
             <Input
               value={form.itemDescricao}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   ModuleHeader,
@@ -13,12 +13,9 @@ import {
   notify,
 } from "@/components/app/ModuleToolkit";
 import { ProcessList } from "@/components/app/ProcessList";
-import { SearchSelect } from "@/components/app/SearchSelect";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { formatBRL } from "@/lib/masks/br";
 import { useObras } from "@/lib/store/obras-store";
-import { useFase1 } from "@/lib/store/fase1-store";
-import { peopleOptions } from "@/lib/ui/people-options";
-import Link from "next/link";
 
 type MedicaoContratoStatus = "em_elaboracao" | "aprovada" | "lancada";
 
@@ -60,7 +57,6 @@ const SEED: MedicaoContrato[] = [
 
 export default function MedicaoContratosPage() {
   const { state } = useObras();
-  const { state: fase1 } = useFase1();
   const [rows, setRows] = useState(SEED);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
@@ -72,19 +68,6 @@ export default function MedicaoContratosPage() {
     valorMedido: 0,
     retencaoPct: 5,
   });
-
-  const obraOpts = useMemo(
-    () =>
-      state.obras.map((o) => ({
-        value: o.id,
-        label: `${o.codigo} · ${o.nome}`,
-      })),
-    [state.obras]
-  );
-  const fornecedorOpts = useMemo(
-    () => peopleOptions(fase1.people, "fornecedor"),
-    [fase1.people]
-  );
 
   return (
     <div className="space-y-6">
@@ -216,28 +199,22 @@ export default function MedicaoContratosPage() {
         }}
       >
         <Field label="Obra *">
-          <SearchSelect
+          <EntityPicker
+            entity="obras"
             value={form.obraId}
             onChange={(obraId) => setForm((f) => ({ ...f, obraId }))}
-            options={obraOpts}
             placeholder="Buscar obra…"
           />
         </Field>
         <Field label="Fornecedor *">
-          <SearchSelect
+          <EntityPicker
+            entity="pessoas"
+            papel="fornecedor"
+            valueMode="label"
             value={form.fornecedor}
             onChange={(fornecedor) => setForm((f) => ({ ...f, fornecedor }))}
-            options={fornecedorOpts}
             placeholder="Selecionar fornecedor cadastrado…"
           />
-          {fornecedorOpts.length === 0 ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Nenhum fornecedor.{" "}
-              <Link className="underline" href="/cadastros/fornecedores">
-                Cadastrar
-              </Link>
-            </p>
-          ) : null}
         </Field>
         <Field label="Objeto">
           <input

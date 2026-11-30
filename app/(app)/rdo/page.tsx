@@ -31,6 +31,7 @@ import { useFase1 } from "@/lib/store/fase1-store";
 import type { Rdo, RdoStatus } from "@/lib/domain/obras-types";
 import { useNovoParam } from "@/lib/ui/use-novo-param";
 import { cn } from "@/lib/utils";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { SearchSelect } from "@/components/app/SearchSelect";
 import { peopleOptions } from "@/lib/ui/people-options";
 import { filterObrasVisiveis } from "@/lib/obras/visibilidade";
@@ -408,11 +409,13 @@ function RdoInner() {
         }}
       >
         <Field label="Obra *">
-          <SearchSelect
+          <EntityPicker
+            entity="obras"
+            finalidade="rdo"
             value={form.obraId}
             onChange={(obraId) => setForm({ ...form, obraId, nodeId: "" })}
-            options={obraOpts}
             placeholder="Selecionar obra de RDO…"
+            createHref="/obras?novo=1&finalidade=rdo"
           />
           {obraOpts.length === 0 ? (
             <p className="mt-1 text-xs text-muted-foreground">
@@ -435,11 +438,12 @@ function RdoInner() {
           />
         </Field>
         <Field label="Responsável *">
-          <SearchSelect
+          <EntityPicker
+            entity="usuarios"
+            valueMode="label"
             value={form.responsavel}
             onChange={(responsavel) => setForm({ ...form, responsavel })}
-            options={responsavelOpts}
-            placeholder="Selecionar responsável cadastrado…"
+            placeholder="Selecionar usuário responsável…"
           />
         </Field>
         <Field label="Atividade (item do orçamento)">

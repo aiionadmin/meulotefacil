@@ -30,9 +30,8 @@ import { useObras } from "@/lib/store/obras-store";
 import type { ObraFinalidade, ObraStatus } from "@/lib/domain/obras-types";
 import { useCarteira } from "@/lib/store/carteira-store";
 import { useNovoParam } from "@/lib/ui/use-novo-param";
-import { SearchSelect } from "@/components/app/SearchSelect";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { SelectAllCheckboxes } from "@/components/app/SelectAllCheckboxes";
-import { peopleOptions, responsavelOptions } from "@/lib/ui/people-options";
 
 const STATUS_LABEL: Record<ObraStatus, string> = {
   em_orcamento: "Em orçamento",
@@ -635,36 +634,35 @@ export default function ObrasPage() {
                   </Field>
                 </div>
                 <Field label="Responsável técnico">
-                  <SearchSelect
+                  <EntityPicker
+                    entity="pessoas"
+                    papel="profissional"
+                    valueMode="label"
                     value={form.responsavelTecnico}
                     onChange={(responsavelTecnico) =>
                       patchForm({ responsavelTecnico })
                     }
-                    options={peopleOptions(fase1.people, "profissional")}
                     placeholder="Selecionar profissional cadastrado…"
                   />
                 </Field>
                 <Field label="Responsável da obra">
-                  <SearchSelect
+                  <EntityPicker
+                    entity="usuarios"
+                    valueMode="label"
                     value={form.responsavelObra}
                     onChange={(responsavelObra) =>
                       patchForm({ responsavelObra })
                     }
-                    options={responsavelOptions(fase1.people, fase1.users)}
-                    placeholder="Selecionar responsável cadastrado…"
+                    placeholder="Selecionar usuário responsável…"
                   />
                 </Field>
                 <Field label="Empreendimento (opcional)">
-                  <SearchSelect
+                  <EntityPicker
+                    entity="empreendimentos"
                     value={form.developmentId}
                     onChange={(developmentId) =>
                       patchForm({ developmentId })
                     }
-                    options={carteira.developments.map((d) => ({
-                      value: d.id,
-                      label: d.nome,
-                      meta: `${d.cidade}/${d.uf}`,
-                    }))}
                     placeholder="Selecionar empreendimento…"
                   />
                 </Field>
@@ -677,21 +675,14 @@ export default function ObrasPage() {
               </AccordionTrigger>
               <AccordionContent className="space-y-3">
                 <Field label="Cliente *">
-                  <SearchSelect
+                  <EntityPicker
+                    entity="pessoas"
+                    papel={["cliente", "comprador"]}
+                    valueMode="label"
                     value={form.clienteNome}
                     onChange={(clienteNome) => patchForm({ clienteNome })}
-                    options={peopleOptions(fase1.people, [
-                      "cliente",
-                      "comprador",
-                    ])}
                     placeholder="Selecionar cliente cadastrado…"
                   />
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Cadastre em{" "}
-                    <Link className="underline" href="/cadastros/clientes">
-                      Clientes
-                    </Link>
-                  </p>
                 </Field>
               </AccordionContent>
             </AccordionItem>
@@ -819,12 +810,12 @@ export default function ObrasPage() {
                   </select>
                 </Field>
                 <Field label="Conta">
-                  <Input
+                  <EntityPicker
+                    entity="contas_bancarias"
+                    valueMode="label"
                     value={form.contaPadrao}
-                    onChange={(e) =>
-                      patchForm({contaPadrao: e.target.value })
-                    }
-                    placeholder="Nome ou número da conta"
+                    onChange={(contaPadrao) => patchForm({ contaPadrao })}
+                    placeholder="Buscar conta bancária…"
                   />
                 </Field>
               </AccordionContent>

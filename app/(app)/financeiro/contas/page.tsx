@@ -19,6 +19,7 @@ import {
   fieldControlClass,
   notify,
 } from "@/components/app/ModuleToolkit";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { SearchSelect } from "@/components/app/SearchSelect";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatBRL, formatDateBR } from "@/lib/masks/br";
@@ -528,14 +529,11 @@ export default function ContasPage() {
         }}
       >
         <Field label="Empresa *">
-          <SearchSelect
+          <EntityPicker
+            entity="empresas"
             value={form.empresaId}
             onChange={(empresaId) => patchForm({ empresaId })}
             placeholder="Buscar empresa…"
-            options={empresas.map((e) => ({
-              value: e.id,
-              label: e.nome,
-            }))}
           />
         </Field>
         <Field label="Nome *">
@@ -545,9 +543,17 @@ export default function ContasPage() {
           />
         </Field>
         <Field label="Banco">
-          <Input
+          <EntityPicker
+            entity="bancos"
+            valueMode="label"
             value={form.banco}
-            onChange={(e) => patchForm({ banco: e.target.value })}
+            onChange={(banco, opt) =>
+              patchForm({
+                banco: (opt?.data?.nome as string) || banco,
+              })
+            }
+            placeholder="Buscar banco (ex.: Itaú 341)…"
+            hideCreate
           />
         </Field>
         <Field label="Tipo">
