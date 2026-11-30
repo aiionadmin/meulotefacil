@@ -269,6 +269,47 @@ async function fetchSupabaseOptions(
           label: c.nome as string,
         }));
     }
+
+    if (kind === "centros_custo") {
+      const [obrasRes, orgsRes] = await Promise.all([
+        sb
+          .from("obras")
+          .select("id, codigo, nome, status")
+          .eq("organization_id", orgId)
+          .is("deleted_at", null),
+        filters.incluirEmpresa === false
+          ? Promise.resolve({ data: null as null | unknown[], error: null })
+          : sb
+              .from("organizations")
+              .select("id, razao_social, nome_fantasia, cnpj")
+              .is("deleted_at", null),
+      ]);
+      if (obrasRes.error) return null;
+      const empOpts =
+        filters.incluirEmpresa === false
+          ? []
+          : (orgsRes.data ?? []).map((e) => {
+              const row = e as {
+                id: string;
+                razao_social?: string;
+                nome_fantasia?: string;
+              };
+              return {
+                id: `empresa:${row.id}`,
+                label: row.nome_fantasia || row.razao_social || "Empresa",
+                meta: "empresa",
+                data: { tipo: "empresa" as const },
+              };
+            });
+      const obrasOpts = (obrasRes.data ?? []).map((o) => ({
+        id: o.id as string,
+        label: `${o.codigo} — ${o.nome}`,
+        meta: "obra",
+        data: { tipo: "obra" as const },
+      }));
+      const merged = [...empOpts, ...obrasOpts];
+      return merged.length ? merged : null;
+    }
   } catch {
     return null;
   }

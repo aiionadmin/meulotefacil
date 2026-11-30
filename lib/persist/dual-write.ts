@@ -29,6 +29,7 @@ import type {
   Obra,
   OrcamentoNode,
 } from "@/lib/domain/obras-types";
+import { bumpObras } from "@/lib/cadastros/obras-ops";
 import { DEMO_ORG_ID } from "./store-keys";
 import { stableUuid } from "./stable-uuid";
 
@@ -138,6 +139,20 @@ export async function dualWriteObra(
     | "tipo"
     | "clienteNome"
     | "visivelPara"
+    | "developmentId"
+    | "areaTotal"
+    | "unidade"
+    | "art"
+    | "ceiCno"
+    | "responsavelTecnico"
+    | "responsavelObra"
+    | "fisicoPct"
+    | "orcado"
+    | "realizado"
+    | "bdiPct"
+    | "exibirLancamentos"
+    | "exibirFaturamentos"
+    | "exibirCompras"
   >,
   orgId: string = DEMO_ORG_ID
 ): Promise<SoftResult> {
@@ -153,12 +168,30 @@ export async function dualWriteObra(
       status: obra.status,
       tipo: obra.tipo || "loteamento",
       cliente_nome: obra.clienteNome ?? null,
+      development_id: obra.developmentId
+        ? stableUuid(obra.developmentId)
+        : null,
+      area_total: obra.areaTotal ?? null,
+      unidade: obra.unidade ?? "m²",
+      art: obra.art ?? null,
+      cei_cno: obra.ceiCno ?? null,
+      responsavel_tecnico: obra.responsavelTecnico ?? null,
+      responsavel_obra: obra.responsavelObra ?? null,
+      fisico_pct: obra.fisicoPct ?? 0,
+      orcado: obra.orcado ?? 0,
+      realizado: obra.realizado ?? 0,
+      bdi_pct: obra.bdiPct ?? 0.25,
+      exibir_lancamentos: obra.exibirLancamentos ?? true,
+      exibir_faturamentos: obra.exibirFaturamentos ?? true,
+      exibir_compras: obra.exibirCompras ?? true,
       visivel_para: obra.visivelPara ?? [],
+      updated_at: new Date().toISOString(),
     } as never,
     { onConflict: "id" }
   );
   warn("obras", error);
   if (!error) {
+    bumpObras();
     // Resolve usuários por perfil/nome e sincroniza obra_visibilidade
     const labels = (obra.visivelPara ?? []).map((v) => v.trim()).filter(Boolean);
     await sb.from("obra_visibilidade").delete().eq("obra_id", oid);

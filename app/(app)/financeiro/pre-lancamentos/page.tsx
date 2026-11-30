@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ import {
   notify,
 } from "@/components/app/ModuleToolkit";
 import { ProcessBoard } from "@/components/kanban/ProcessBoard";
-import { SearchSelect } from "@/components/app/SearchSelect";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import {
   configurePreLancamentoWhatsAppStub,
   notifyStub,
@@ -23,42 +23,21 @@ import { formatBRL, formatDateBR } from "@/lib/masks/br";
 import { useFinanceiro } from "@/lib/store/financeiro-store";
 import type { PreLancamento } from "@/lib/domain/financeiro-types";
 import { useNovoParam } from "@/lib/ui/use-novo-param";
-import { useFase1 } from "@/lib/store/fase1-store";
-import { useObras } from "@/lib/store/obras-store";
-import { useEmpresa } from "@/lib/empresa/context";
-import { userOptions } from "@/lib/ui/people-options";
 
 export default function PreLancamentosPage() {
   const { state, addPreLancamento, aprovarPre, recusarPre, aprovarPresLote } =
     useFinanceiro();
-  const { state: fase1 } = useFase1();
-  const { state: obrasState } = useObras();
-  const { selected: empresaAtiva, empresas } = useEmpresa();
   const [open, setOpen] = useNovoParam();
   const [formDirty, setFormDirty] = useState(false);
   const [motivo, setMotivo] = useState<Record<string, string>>({});
-  const solicitanteOpts = useMemo(
-    () => userOptions(fase1.users),
-    [fase1.users]
-  );
-  const centroOpts = useMemo(() => {
-    const empList = (empresaAtiva ? [empresaAtiva] : empresas).map((e) => ({
-      value: e.razaoSocial || e.nome,
-      label: e.razaoSocial || e.nome,
-      meta: "empresa",
-    }));
-    const obras = obrasState.obras.map((o) => ({
-      value: o.nome,
-      label: `${o.codigo} · ${o.nome}`,
-      meta: "obra",
-    }));
-    return [...empList, ...obras];
-  }, [empresaAtiva, empresas, obrasState.obras]);
   const [form, setForm] = useState({
     descricao: "",
     valor: 100,
     solicitante: "",
+    solicitanteId: "",
+    centroId: "",
     centroLabel: "",
+    centroTipo: "obra" as "obra" | "empresa",
   });
 
   function patchForm(patch: Partial<typeof form>) {
@@ -237,11 +216,20 @@ export default function PreLancamentosPage() {
             notify("Descrição e valor obrigatórios");
             return;
           }
+          if (!form.centroLabel.trim()) {
+            notify("Centro de custo obrigatório");
+            return;
+          }
           addPreLancamento({
             descricao: form.descricao,
             valor: form.valor,
-            solicitante: form.solicitante,
-            centro: { tipo: "empresa", label: form.centroLabel },
+            solicitante: form.solicitante || "Admin Demo",
+            centro: {
+              tipo: form.centroTipo,
+              obraId:
+                form.centroTipo === "obra" ? form.centroId || undefined : undefined,
+              label: form.centroLabel,
+            },
           });
           notify("Pré-lançamento criado");
           setFormDirty(false);
@@ -264,19 +252,33 @@ export default function PreLancamentosPage() {
           />
         </Field>
         <Field label="Solicitante">
-          <SearchSelect
+          <EntityPicker
+            entity="usuarios"
+            valueMode="label"
             value={form.solicitante}
-            onChange={(solicitante) => patchForm({ solicitante })}
-            options={solicitanteOpts}
+            onChange={(solicitante, opt) =>
+              patchForm({
+                solicitante,
+                solicitanteId: opt?.id ?? "",
+              })
+            }
             placeholder="Selecionar usuário cadastrado…"
           />
         </Field>
-        <Field label="Centro de custo">
-          <SearchSelect
-            value={form.centroLabel}
-            onChange={(centroLabel) => patchForm({ centroLabel })}
-            options={centroOpts}
-            placeholder="Selecionar empresa ou obra…"
+        <Field label="Centro de custo *">
+          <EntityPicker
+            entity="centros_custo"
+            value={form.centroId}
+            onChange={(id, opt) => {
+              const tipo =
+                opt?.data?.tipo === "empresa" ? "empresa" : "obra";
+              patchForm({
+                centroId: id,
+                centroLabel: opt?.label ?? "",
+                centroTipo: tipo,
+              });
+            }}
+            placeholder="Selecionar obra ou empresa…"
           />
         </Field>
       </FormDialog>

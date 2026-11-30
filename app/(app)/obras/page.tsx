@@ -425,6 +425,16 @@ export default function ObrasPage() {
             onChange={(e) => patchForm({ nome: e.target.value })}
           />
         </Field>
+        <Field label="Cliente *">
+          <EntityPicker
+            entity="pessoas"
+            papel={["cliente", "comprador"]}
+            valueMode="label"
+            value={form.clienteNome}
+            onChange={(clienteNome) => patchForm({ clienteNome })}
+            placeholder="Selecionar cliente cadastrado…"
+          />
+        </Field>
         <Field label="Tipo da obra">
           <Input
             value={form.tipo}
@@ -664,24 +674,6 @@ export default function ObrasPage() {
                       patchForm({ developmentId })
                     }
                     placeholder="Selecionar empreendimento…"
-                  />
-                </Field>
-              </AccordionContent>
-            </AccordionItem>
-
-            <AccordionItem value="cliente">
-              <AccordionTrigger className="py-3 text-sm">
-                Dados do cliente
-              </AccordionTrigger>
-              <AccordionContent className="space-y-3">
-                <Field label="Cliente *">
-                  <EntityPicker
-                    entity="pessoas"
-                    papel={["cliente", "comprador"]}
-                    valueMode="label"
-                    value={form.clienteNome}
-                    onChange={(clienteNome) => patchForm({ clienteNome })}
-                    placeholder="Selecionar cliente cadastrado…"
                   />
                 </Field>
               </AccordionContent>

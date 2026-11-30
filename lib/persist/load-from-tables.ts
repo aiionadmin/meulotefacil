@@ -36,6 +36,8 @@ import type {
   ObrasCatalogState,
   OrcamentoNode,
   BudgetNodeKind,
+  Rdo,
+  RdoStatus,
 } from "@/lib/domain/obras-types";
 import { DEMO_ORG_ID } from "./store-keys";
 
@@ -56,27 +58,33 @@ export async function loadObrasFromTables(
   const sb = client();
   if (!sb) return null;
 
-  const [obrasRes, insumosRes, compsRes, budgetsRes] = await Promise.all([
-    sb
-      .from("obras")
-      .select(
-        "id, codigo, nome, tipo, status, cliente_nome, visivel_para, fisico_pct, orcado, realizado, bdi_pct, area_total, unidade, art, cei_cno, responsavel_tecnico, responsavel_obra, deleted_at"
-      )
-      .eq("organization_id", orgId)
-      .is("deleted_at", null)
-      .order("codigo"),
-    sb
-      .from("insumos")
-      .select("*")
-      .eq("organization_id", orgId)
-      .is("deleted_at", null),
-    sb
-      .from("composicoes")
-      .select("*")
-      .eq("organization_id", orgId)
-      .is("deleted_at", null),
-    sb.from("budgets").select("id, obra_id").eq("organization_id", orgId),
-  ]);
+  const [obrasRes, insumosRes, compsRes, budgetsRes, rdosRes] =
+    await Promise.all([
+      sb
+        .from("obras")
+        .select(
+          "id, codigo, nome, tipo, status, cliente_nome, visivel_para, fisico_pct, orcado, realizado, bdi_pct, area_total, unidade, art, cei_cno, responsavel_tecnico, responsavel_obra, deleted_at"
+        )
+        .eq("organization_id", orgId)
+        .is("deleted_at", null)
+        .order("codigo"),
+      sb
+        .from("insumos")
+        .select("*")
+        .eq("organization_id", orgId)
+        .is("deleted_at", null),
+      sb
+        .from("composicoes")
+        .select("*")
+        .eq("organization_id", orgId)
+        .is("deleted_at", null),
+      sb.from("budgets").select("id, obra_id").eq("organization_id", orgId),
+      sb
+        .from("rdos")
+        .select("*")
+        .eq("organization_id", orgId)
+        .order("data", { ascending: false }),
+    ]);
 
   const patch: Partial<ObrasCatalogState> = {};
   let any = false;
@@ -231,6 +239,52 @@ export async function loadObrasFromTables(
         patch.nodes = mapped;
       }
     }
+  }
+
+  if (rdosRes.data?.length) {
+    any = true;
+    patch.rdos = rdosRes.data.map((r) => {
+      const row = r as Record<string, unknown>;
+      const climaDefault = {
+        manha: { clima: "claro" as const, condicao: "praticavel" as const },
+        tarde: { clima: "claro" as const, condicao: "praticavel" as const },
+        noite: { clima: "claro" as const, condicao: "praticavel" as const },
+      };
+      return {
+        id: String(row.id),
+        obraId: String(row.obra_id),
+        numero: Number(row.numero ?? 1),
+        data: dateStr(row.data as string | null),
+        responsavel: String(row.responsavel ?? ""),
+        status: (row.status as RdoStatus) ?? "rascunho",
+        motivoDevolucao: row.motivo_devolucao
+          ? String(row.motivo_devolucao)
+          : undefined,
+        prazoContratual: row.prazo_contratual
+          ? dateStr(row.prazo_contratual as string)
+          : undefined,
+        clima:
+          row.clima && typeof row.clima === "object"
+            ? (row.clima as Rdo["clima"])
+            : climaDefault,
+        efetivo: Array.isArray(row.efetivo)
+          ? (row.efetivo as Rdo["efetivo"])
+          : [],
+        equipamentos: Array.isArray(row.equipamentos)
+          ? (row.equipamentos as Rdo["equipamentos"])
+          : [],
+        atividades: Array.isArray(row.atividades)
+          ? (row.atividades as Rdo["atividades"])
+          : [],
+        materiais: Array.isArray(row.materiais)
+          ? (row.materiais as Rdo["materiais"])
+          : [],
+        ocorrencias: Array.isArray(row.ocorrencias)
+          ? (row.ocorrencias as Rdo["ocorrencias"])
+          : [],
+        efetivoTotal: Number(row.efetivo_total ?? 0),
+      } satisfies Rdo;
+    });
   }
 
   return any ? patch : null;
