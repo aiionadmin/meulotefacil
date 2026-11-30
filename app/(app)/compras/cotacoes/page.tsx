@@ -33,7 +33,9 @@ import { parseCotacaoPdf } from "@/lib/compras/cotacao-pdf";
 import type { Cotacao } from "@/lib/domain/compras-types";
 import { useNovoParam } from "@/lib/ui/use-novo-param";
 import { peopleOptions } from "@/lib/ui/people-options";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { SearchSelect } from "@/components/app/SearchSelect";
+import { usePessoas } from "@/lib/entities/hooks";
 
 export default function CotacoesPage() {
   const {
@@ -59,9 +61,17 @@ export default function CotacoesPage() {
       ),
     [state.solicitacoes]
   );
+  const { options: fornecedorEntityOpts } = usePessoas({ papel: "fornecedor" });
   const fornecedorOpts = useMemo(
-    () => peopleOptions(fase1.people, "fornecedor"),
-    [fase1.people]
+    () =>
+      fornecedorEntityOpts.length
+        ? fornecedorEntityOpts.map((o) => ({
+            value: o.label,
+            label: o.label,
+            meta: o.meta,
+          }))
+        : peopleOptions(fase1.people, "fornecedor"),
+    [fornecedorEntityOpts, fase1.people]
   );
   const [scId, setScId] = useState("");
   const [forn, setForn] = useState("");
@@ -498,20 +508,14 @@ export default function CotacoesPage() {
           </select>
         </Field>
         <Field label="Fornecedor principal *">
-          <SearchSelect
+          <EntityPicker
+            entity="pessoas"
+            papel="fornecedor"
+            valueMode="label"
             value={forn}
             onChange={setForn}
-            options={fornecedorOpts}
             placeholder="Selecionar fornecedor cadastrado…"
           />
-          {fornecedorOpts.length === 0 ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Nenhum fornecedor.{" "}
-              <Link className="underline" href="/cadastros/fornecedores">
-                Cadastrar
-              </Link>
-            </p>
-          ) : null}
         </Field>
         {scElegiveis.length === 0 ? (
           <p className="text-sm text-muted-foreground">

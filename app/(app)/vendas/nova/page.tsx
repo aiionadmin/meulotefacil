@@ -11,6 +11,7 @@ import {
   StatusPill,
 } from "@/components/app/ModulePage";
 import { Field, fieldControlClass, notify } from "@/components/app/ModuleToolkit";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { SearchSelect } from "@/components/app/SearchSelect";
 import {
   FORMAS_PAGAMENTO_VENDA,
@@ -567,17 +568,13 @@ export default function NovaVendaPage() {
       {step === 5 ? (
         <ModuleSection title="Comissão">
           <Field label="Corretor cadastrado">
-            <SearchSelect
-              value={corretores.find((c) => c.nome === corretor)?.id ?? ""}
-              onChange={(id) => {
-                const p = corretores.find((x) => x.id === id);
-                if (p) setCorretor(p.nome);
-              }}
+            <EntityPicker
+              entity="pessoas"
+              papel="corretor"
+              valueMode="label"
+              value={corretor}
+              onChange={setCorretor}
               placeholder="Selecionar corretor cadastrado…"
-              options={corretores.map((p) => ({
-                value: p.id,
-                label: p.nome,
-              }))}
             />
           </Field>
           <Field label="% comissão">

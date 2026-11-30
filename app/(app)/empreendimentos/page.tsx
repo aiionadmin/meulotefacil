@@ -20,6 +20,7 @@ import {
   fieldControlClass,
   notify,
 } from "@/components/app/ModuleToolkit";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { SearchSelect } from "@/components/app/SearchSelect";
 import { EmpreendimentoMap } from "@/components/app/EmpreendimentoMap";
 import {
@@ -1057,12 +1058,20 @@ export default function EmpreendimentosPage() {
           />
         </Field>
 
-        <Field label="Administradora (razão)">
-          <Input
+        <Field label="Administradora (empresa)">
+          <EntityPicker
+            entity="empresas"
+            valueMode="label"
             value={empForm.adminRazao}
-            onChange={(e) =>
-              setEmpForm({ ...empForm, adminRazao: e.target.value })
+            onChange={(adminRazao, opt) =>
+              setEmpForm({
+                ...empForm,
+                adminRazao: opt?.label || adminRazao,
+                adminCnpj:
+                  (opt?.meta as string) || empForm.adminCnpj,
+              })
             }
+            placeholder="Buscar empresa administradora…"
           />
         </Field>
         <Field label="Administradora (CNPJ)">
@@ -1082,13 +1091,14 @@ export default function EmpreendimentosPage() {
           />
         </Field>
         <Field label="Conta corrente padrão">
-          <SearchSelect
+          <EntityPicker
+            entity="contas_bancarias"
+            valueMode="label"
             value={empForm.contaCorrentePadrao}
             onChange={(contaCorrentePadrao) =>
               setEmpForm({ ...empForm, contaCorrentePadrao })
             }
-            options={contaOpts}
-            placeholder="Selecionar conta cadastrada…"
+            placeholder="Buscar conta bancária…"
           />
         </Field>
         <Field label="Recado padrão">

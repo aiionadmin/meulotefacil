@@ -21,6 +21,7 @@ import {
   fieldControlClass,
   notify,
 } from "@/components/app/ModuleToolkit";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { SearchSelect } from "@/components/app/SearchSelect";
 import { canApprove } from "@/lib/alcadas/check";
 import { scTimelineFromSolicitacao } from "@/lib/compras/sc-timeline";
@@ -537,15 +538,24 @@ export default function ComprasSolicitacoesPage() {
         }}
       >
         <Field label="Centro de custo *">
-          <SearchSelect
-            value={form.centroKey}
-            onChange={(centroKey) => patchForm({ centroKey })}
+          <EntityPicker
+            entity="centros_custo"
+            value={
+              form.centroKey.startsWith("obra:")
+                ? form.centroKey.slice(5)
+                : form.centroKey
+            }
+            onChange={(id, opt) => {
+              const tipo = opt?.data?.tipo === "empresa" ? "empresa" : "obra";
+              const key =
+                tipo === "empresa"
+                  ? id.startsWith("empresa:")
+                    ? id
+                    : `empresa:${id}`
+                  : `obra:${id}`;
+              patchForm({ centroKey: key });
+            }}
             placeholder="Buscar obra ou empresa…"
-            options={centros.map((c) => ({
-              value: c.key,
-              label: c.centro.label,
-              meta: c.centro.tipo === "obra" ? "Obra" : "Empresa",
-            }))}
           />
         </Field>
         <Field label="Descrição *">
@@ -563,7 +573,31 @@ export default function ComprasSolicitacoesPage() {
             }
           />
         </Field>
-        <Field label="Item 1 — descrição">
+        <Field label="Item (insumo)">
+          <EntityPicker
+            entity="insumos"
+            valueMode="label"
+            value={form.itens[0]?.descricao ?? ""}
+            onChange={(descricao, opt) =>
+              patchForm({
+                itens: [
+                  {
+                    ...form.itens[0],
+                    descricao:
+                      opt?.label.replace(/^[^\—]+—\s*/, "") || descricao,
+                    unidade:
+                      (opt?.meta as string) ||
+                      form.itens[0]?.unidade ||
+                      "un",
+                    quantidade: form.itens[0]?.quantidade ?? 1,
+                  },
+                ],
+              })
+            }
+            placeholder="Buscar insumo…"
+          />
+        </Field>
+        <Field label="Item — descrição livre (se não achar insumo)">
           <Input
             value={form.itens[0]?.descricao ?? ""}
             onChange={(e) =>

@@ -16,6 +16,7 @@ import {
   notify,
 } from "@/components/app/ModuleToolkit";
 import { ProcessBoard } from "@/components/kanban/ProcessBoard";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { SearchSelect } from "@/components/app/SearchSelect";
 import { formatBRL, formatDateBR } from "@/lib/masks/br";
 import { downloadPropostaPdf } from "@/lib/export/proposta-report";
@@ -686,11 +687,12 @@ export default function VendasPage() {
           />
         </Field>
         <Field label="Responsável">
-          <SearchSelect
+          <EntityPicker
+            entity="usuarios"
+            valueMode="label"
             value={form.responsavel}
             onChange={(responsavel) => setForm({ ...form, responsavel })}
-            options={responsavelOpts}
-            placeholder="Selecionar responsável…"
+            placeholder="Selecionar usuário responsável…"
             disabled={locked}
           />
         </Field>

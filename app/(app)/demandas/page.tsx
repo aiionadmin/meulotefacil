@@ -28,7 +28,7 @@ import type {
 import { useCarteira } from "@/lib/store/carteira-store";
 import { useClientCard } from "@/lib/client/client-card-context";
 import { useNovoParam } from "@/lib/ui/use-novo-param";
-import { SearchSelect } from "@/components/app/SearchSelect";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { useFase1 } from "@/lib/store/fase1-store";
 import { peopleOptions } from "@/lib/ui/people-options";
 
@@ -311,49 +311,51 @@ export default function DemandasPage() {
           </select>
         </Field>
         <Field label="Empreendimento *">
-          <select
-            className={fieldControlClass}
-            value={form.empreendimentoId || cart.developments[0]?.id}
-            onChange={(e) =>
-              setForm({ ...form, empreendimentoId: e.target.value })
+          <EntityPicker
+            entity="empreendimentos"
+            value={form.empreendimentoId || cart.developments[0]?.id || ""}
+            onChange={(empreendimentoId) =>
+              setForm({
+                ...form,
+                empreendimentoId,
+                quadra: "",
+                lote: "",
+              })
             }
-          >
-            {cart.developments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.nome}
-              </option>
-            ))}
-          </select>
+            placeholder="Buscar empreendimento…"
+          />
         </Field>
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="Quadra">
-            <Input
-              value={form.quadra}
-              onChange={(e) => setForm({ ...form, quadra: e.target.value })}
-            />
-          </Field>
-          <Field label="Lote">
-            <Input
-              value={form.lote}
-              onChange={(e) => setForm({ ...form, lote: e.target.value })}
-            />
-          </Field>
-        </div>
+        <Field label="Lote (quadra / número)">
+          <EntityPicker
+            entity="lotes"
+            empreendimentoId={
+              form.empreendimentoId || cart.developments[0]?.id
+            }
+            valueMode="label"
+            value={
+              form.quadra && form.lote
+                ? `Q${form.quadra} L${form.lote}`
+                : ""
+            }
+            onChange={(_v, opt) =>
+              setForm({
+                ...form,
+                quadra: String(opt?.data?.quadra ?? form.quadra),
+                lote: String(opt?.data?.lote ?? form.lote),
+              })
+            }
+            placeholder="Buscar lote do empreendimento…"
+          />
+        </Field>
         <Field label="Cliente">
-          <SearchSelect
+          <EntityPicker
+            entity="pessoas"
+            papel={["cliente", "comprador"]}
+            valueMode="label"
             value={form.clienteNome}
             onChange={(clienteNome) => setForm({ ...form, clienteNome })}
-            options={clienteOpts}
             placeholder="Selecionar cliente cadastrado…"
           />
-          {clienteOpts.length === 0 ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Cadastre em{" "}
-              <Link className="underline" href="/cadastros/clientes">
-                Clientes
-              </Link>
-            </p>
-          ) : null}
         </Field>
         <Field label="Descrição *">
           <Input
