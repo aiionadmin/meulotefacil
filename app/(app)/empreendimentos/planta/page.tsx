@@ -10,6 +10,7 @@ import {
   fieldControlClass,
   notify,
 } from "@/components/app/ModuleToolkit";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { DxfViewer, type DxfPickEvent } from "@/components/dxf/DxfViewer";
 import {
   formatLotRef,
@@ -34,6 +35,7 @@ const COLORS: Record<LotStatus, string> = {
   disponivel: "bg-emerald-600/90 hover:bg-emerald-600",
   reservado: "bg-amber-500/90 hover:bg-amber-500",
   vendido: "bg-sky-700/90 hover:bg-sky-700",
+  distratado: "bg-stone-500/90 hover:bg-stone-500",
   quitado: "bg-teal-800/90 hover:bg-teal-800",
   escritura: "bg-indigo-700/90 hover:bg-indigo-700",
   advogado: "bg-rose-800/90 hover:bg-rose-800",
@@ -395,18 +397,15 @@ export default function PlantaPage() {
             no empreendimento para reabrir depois.
           </p>
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <select
-              className={fieldControlClass + " max-w-xs"}
-              value={devId}
-              onChange={(e) => setDevId(e.target.value)}
-            >
-              {state.developments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.nome}
-                  {d.plantaDxf ? " · planta salva" : ""}
-                </option>
-              ))}
-            </select>
+            <div className="min-w-[14rem] max-w-xs flex-1">
+              <EntityPicker
+                entity="empreendimentos"
+                value={devId}
+                onChange={(id) => setDevId(id)}
+                placeholder="Buscar empreendimento…"
+                hideCreate
+              />
+            </div>
             {DXF_SAMPLES.map((s) => (
               <Button
                 key={s.id}
@@ -484,17 +483,15 @@ export default function PlantaPage() {
 
       {modo === "grade" ? (
       <div className="flex flex-wrap items-center gap-3">
-        <select
-          className={fieldControlClass + " max-w-xs"}
-          value={devId}
-          onChange={(e) => setDevId(e.target.value)}
-        >
-          {state.developments.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.nome}
-            </option>
-          ))}
-        </select>
+        <div className="min-w-[14rem] max-w-xs flex-1">
+          <EntityPicker
+            entity="empreendimentos"
+            value={devId}
+            onChange={(id) => setDevId(id)}
+            placeholder="Buscar empreendimento…"
+            hideCreate
+          />
+        </div>
         <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
           <input
             type="file"

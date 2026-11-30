@@ -71,6 +71,8 @@ export default function NovaVendaPage() {
   const [corretor, setCorretor] = useState("");
   const [recado, setRecado] = useState("");
   const [obsLote, setObsLote] = useState("");
+  const [loteBusca, setLoteBusca] = useState("");
+  const [quadraFiltro, setQuadraFiltro] = useState("");
   const precisaPlano = formaPagamento === "plano";
   const lotIdsRef = useRef<string[]>([]);
   lotIdsRef.current = lotIds;
@@ -97,23 +99,45 @@ export default function NovaVendaPage() {
     };
   }, []);
 
-  const disponiveis = useMemo(
-    () =>
-      state.lots.filter((l) => {
-        if (l.developmentId !== developmentId) return false;
-        if (lotIds.includes(l.id)) return true;
-        if (l.status === "disponivel" && !l.bloqueiaVenda) return true;
-        if (
-          l.vendaEmAndamento &&
-          l.vendedorUserId === vendedor.userId &&
-          l.status === "reservado"
-        ) {
-          return true;
+  const disponiveis = useMemo(() => {
+    const term = loteBusca.trim().toLowerCase();
+    return state.lots.filter((l) => {
+      if (l.developmentId !== developmentId) return false;
+      if (quadraFiltro && l.quadra !== quadraFiltro) return false;
+      if (term) {
+        const ref = `${l.quadra}/${l.lote}`.toLowerCase();
+        if (!ref.includes(term) && !l.lote.toLowerCase().includes(term)) {
+          return false;
         }
-        return false;
-      }),
-    [state.lots, developmentId, lotIds, vendedor.userId]
-  );
+      }
+      if (lotIds.includes(l.id)) return true;
+      if (l.status === "disponivel" && !l.bloqueiaVenda) return true;
+      if (
+        l.vendaEmAndamento &&
+        l.vendedorUserId === vendedor.userId &&
+        l.status === "reservado"
+      ) {
+        return true;
+      }
+      return false;
+    });
+  }, [
+    state.lots,
+    developmentId,
+    lotIds,
+    vendedor.userId,
+    loteBusca,
+    quadraFiltro,
+  ]);
+
+  const quadras = useMemo(() => {
+    const set = new Set(
+      state.lots
+        .filter((l) => l.developmentId === developmentId)
+        .map((l) => l.quadra)
+    );
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [state.lots, developmentId]);
 
   const selectedLots = state.lots.filter((l) => lotIds.includes(l.id));
   const total = selectedLots.reduce((a, l) => a + l.valor, 0);
@@ -304,24 +328,46 @@ export default function NovaVendaPage() {
       {step === 0 ? (
         <ModuleSection title="Selecionar lote(s)">
           <Field label="Empreendimento">
-            <SearchSelect
+            <EntityPicker
+              entity="empreendimentos"
               value={developmentId}
               onChange={(id) => {
                 unlockLotsForSale(lotIds);
                 setLotIds([]);
                 setDevelopmentId(id);
                 setPlanId("");
+                setQuadraFiltro("");
+                setLoteBusca("");
               }}
               placeholder="Buscar empreendimento…"
-              options={state.developments.map((d) => ({
-                value: d.id,
-                label: d.nome,
-              }))}
             />
           </Field>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label="Filtrar quadra">
+              <select
+                className={fieldControlClass}
+                value={quadraFiltro}
+                onChange={(e) => setQuadraFiltro(e.target.value)}
+              >
+                <option value="">Todas</option>
+                {quadras.map((q) => (
+                  <option key={q} value={q}>
+                    Quadra {q}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Buscar lote">
+              <Input
+                value={loteBusca}
+                onChange={(e) => setLoteBusca(e.target.value)}
+                placeholder="Ex.: 12 ou A/12"
+              />
+            </Field>
+          </div>
           <p className="mt-2 text-xs text-muted-foreground">
             {lotIds.length} selecionado(s) · {formatBRL(total)} · clique trava o
-            lote para você
+            lote para você · status único do lote (disponível/reservado/vendido…)
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {disponiveis.map((l) => {

@@ -7,10 +7,10 @@ import { ModuleHeader, StatusPill } from "@/components/app/ModulePage";
 import {
   Field,
   FormDialog,
-  fieldControlClass,
   notify,
 } from "@/components/app/ModuleToolkit";
 import { ProcessList } from "@/components/app/ProcessList";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { useCarteira } from "@/lib/store/carteira-store";
 import { useNovoParam } from "@/lib/ui/use-novo-param";
 
@@ -130,20 +130,15 @@ export default function PlanosPagamentoPage() {
           />
         </Field>
         <Field label="Empreendimento (opcional)">
-          <select
-            className={fieldControlClass}
+          <EntityPicker
+            entity="empreendimentos"
             value={form.developmentId}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, developmentId: e.target.value }))
+            onChange={(developmentId) =>
+              setForm((f) => ({ ...f, developmentId }))
             }
-          >
-            <option value="">Todos / geral</option>
-            {state.developments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.nome}
-              </option>
-            ))}
-          </select>
+            placeholder="Todos / geral — buscar empreendimento…"
+            hideCreate
+          />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Entradas">

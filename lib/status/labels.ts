@@ -16,6 +16,7 @@ const LABELS: Record<string, string> = {
   disponivel: "Disponível",
   reservado: "Reservado",
   vendido: "Vendido",
+  distratado: "Distratado",
   quitado: "Quitado",
   escritura: "Escritura",
   juridico: "Jurídico",

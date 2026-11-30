@@ -35,6 +35,15 @@ import { isDemoToolsAllowed } from "@/lib/runtime/demo-mode";
 import type { ReceiptParams } from "@/lib/domain/carteira-types";
 import { loadCarteiraCadastrosFromTables } from "@/lib/cadastros/load";
 import {
+  recordLotStatusChange,
+  softDeleteDevelopment,
+  softDeleteLot,
+  upsertDevelopment,
+  upsertLot,
+  upsertLotsBatch,
+  upsertPaymentPlan,
+} from "@/lib/cadastros/empreendimentos";
+import {
   newCadastroId,
   upsertCartorio,
   upsertIndiceCotacao,
@@ -297,15 +306,20 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
           ...s,
           developments: [dev, ...s.developments],
         }));
+        void upsertDevelopment(dev);
         return dev;
       },
       updateDevelopment: (id, patch) => {
+        let next: Development | undefined;
         setState((s) => ({
           ...s,
-          developments: s.developments.map((d) =>
-            d.id === id ? { ...d, ...patch } : d
-          ),
+          developments: s.developments.map((d) => {
+            if (d.id !== id) return d;
+            next = { ...d, ...patch };
+            return next;
+          }),
         }));
+        if (next) void upsertDevelopment(next);
       },
       removeDevelopment: (id) => {
         const active = state.contracts.some(
@@ -326,6 +340,7 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
           paymentPlans: s.paymentPlans.filter((p) => p.developmentId !== id),
           priceTables: s.priceTables.filter((t) => t.developmentId !== id),
         }));
+        void softDeleteDevelopment(id);
         return { ok: true };
       },
       removeLot: (id) => {
@@ -369,6 +384,7 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
               : d
           ),
         }));
+        void softDeleteLot(id);
         return { ok: true };
       },
       massGenerateLots: ({ developmentId, quadra, qtd, area, valor }) => {
@@ -405,6 +421,7 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
               : d
           ),
         }));
+        void upsertLotsBatch(created);
         return created.length;
       },
       importLots: (developmentId, rows) => {
@@ -412,6 +429,7 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
         if (!emp || !rows.length) return { created: 0, updated: 0 };
         let created = 0;
         let updated = 0;
+        const touched: Lot[] = [];
         setState((s) => {
           const lots = [...s.lots];
           for (const r of rows) {
@@ -438,9 +456,10 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
                 esquerda: r.esquerda,
                 matricula: r.matricula,
               };
+              touched.push(lots[idx]);
               updated += 1;
             } else {
-              lots.unshift({
+              const row: Lot = {
                 id: uid("lot"),
                 developmentId,
                 empNome: emp.nome,
@@ -460,7 +479,9 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
                 direita: r.direita,
                 esquerda: r.esquerda,
                 matricula: r.matricula,
-              });
+              };
+              lots.unshift(row);
+              touched.push(row);
               created += 1;
             }
           }
@@ -478,15 +499,24 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
             ),
           };
         });
+        void upsertLotsBatch(touched);
         return { created, updated };
       },
       updateLot: (id, patch) => {
+        let next: Lot | undefined;
         setState((s) => ({
           ...s,
-          lots: s.lots.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+          lots: s.lots.map((l) => {
+            if (l.id !== id) return l;
+            next = { ...l, ...patch };
+            return next;
+          }),
         }));
+        if (next) void upsertLot(next);
       },
       changeLotStatus: (ids, status, motivo, opts) => {
+        const changes: { id: string; de: LotStatus; para: LotStatus }[] = [];
+        const after: Lot[] = [];
         setState((s) => {
           const history = [...s.lotHistory];
           const today = todayIso();
@@ -500,6 +530,7 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
               motivo,
               quando: today,
             });
+            changes.push({ id: l.id, de: l.status, para: status });
             const clearTrava =
               status === "vendido" ||
               status === "quitado" ||
@@ -550,8 +581,13 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
                 : {}),
             };
           });
+          after.push(...lots.filter((l) => ids.includes(l.id)));
           return { ...s, lots, lotHistory: history.slice(0, 80) };
         });
+        void upsertLotsBatch(after);
+        for (const c of changes) {
+          void recordLotStatusChange(c.id, c.de, c.para, motivo);
+        }
       },
       liberarReservasVencidas: (hojeIso = todayIso()) => {
         let count = 0;
@@ -1083,33 +1119,41 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
             status: "em_aberto",
           });
         }
-        setState((s) => ({
-          ...s,
-          contracts: [contract, ...s.contracts],
-          installments: [...pars, ...s.installments],
-          lots: s.lots.map((l) =>
-            l.id === lotId
-              ? {
-                  ...l,
-                  status: "vendido" as const,
-                  bloqueiaVenda: true,
-                  compradorNome,
-                  contractId: id,
-                }
-              : l
-          ),
-          cards: [
-            {
-              id: uid("card"),
+        let soldLot: Lot | undefined;
+        setState((s) => {
+          const lots = s.lots.map((l) => {
+            if (l.id !== lotId) return l;
+            soldLot = {
+              ...l,
+              status: "vendido" as const,
+              bloqueiaVenda: true,
+              compradorNome,
               contractId: id,
-              lotId,
-              pessoaNome: compradorNome,
-              empNome: emp.nome,
-              coluna: "contrato",
-            },
-            ...s.cards,
-          ],
-        }));
+            };
+            return soldLot;
+          });
+          return {
+            ...s,
+            contracts: [contract, ...s.contracts],
+            installments: [...pars, ...s.installments],
+            lots,
+            cards: [
+              {
+                id: uid("card"),
+                contractId: id,
+                lotId,
+                pessoaNome: compradorNome,
+                empNome: emp.nome,
+                coluna: "contrato",
+              },
+              ...s.cards,
+            ],
+          };
+        });
+        if (soldLot) {
+          void upsertLot(soldLot);
+          void recordLotStatusChange(lotId, lot.status, "vendido", "Venda");
+        }
         return contract;
       },
       updateInstallment: (id, patch) => {
@@ -1312,6 +1356,7 @@ export function CarteiraStoreProvider({ children }: { children: ReactNode }) {
           ...s,
           paymentPlans: [plan, ...s.paymentPlans],
         }));
+        void upsertPaymentPlan(plan);
         return plan;
       },
       addCartorio: (input) => {

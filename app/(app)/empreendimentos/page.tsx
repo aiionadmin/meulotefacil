@@ -21,7 +21,6 @@ import {
   notify,
 } from "@/components/app/ModuleToolkit";
 import { EntityPicker } from "@/components/app/EntityPicker";
-import { SearchSelect } from "@/components/app/SearchSelect";
 import { EmpreendimentoMap } from "@/components/app/EmpreendimentoMap";
 import {
   EMPTY_GEO_EMP,
@@ -57,6 +56,7 @@ const STATUS_TONE: Record<LotStatus, "ok" | "warn" | "danger" | "info" | "neutra
   disponivel: "ok",
   reservado: "warn",
   vendido: "info",
+  distratado: "neutral",
   quitado: "ok",
   escritura: "info",
   advogado: "danger",
@@ -69,6 +69,7 @@ const LOT_STATUSES: LotStatus[] = [
   "advogado",
   "caucionado",
   "disponivel",
+  "distratado",
   "escritura",
   "invadido",
   "juridico",
@@ -837,14 +838,11 @@ export default function EmpreendimentosPage() {
           </select>
         </Field>
         <Field label="Bairro / núcleo *">
-          <select
-            className={fieldControlClass}
+          <EntityPicker
+            entity="nucleos"
             value={empForm.nucleoId}
-            required
-            onChange={(e) => {
-              const id = e.target.value;
-              const n = nucleos.find((x) => x.id === id);
-              if (!n) {
+            onChange={(id, opt) => {
+              if (!id) {
                 setEmpForm({
                   ...empForm,
                   nucleoId: "",
@@ -852,22 +850,23 @@ export default function EmpreendimentosPage() {
                 });
                 return;
               }
+              const n = findNucleoById(id);
               setEmpForm({
                 ...empForm,
-                nucleoId: n.id,
-                bairro: nucleoBairroNome(n),
-                cidade: n.cidade || empForm.cidade,
-                uf: n.estado || empForm.uf,
+                nucleoId: id,
+                bairro:
+                  (opt?.data?.bairro as string) ||
+                  (n ? nucleoBairroNome(n) : opt?.label) ||
+                  empForm.bairro,
+                cidade:
+                  (opt?.data?.cidade as string) ||
+                  n?.cidade ||
+                  empForm.cidade,
+                uf: (opt?.data?.uf as string) || n?.estado || empForm.uf,
               });
             }}
-          >
-            <option value="">Selecione o núcleo (bairro)…</option>
-            {nucleos.map((n) => (
-              <option key={n.id} value={n.id}>
-                {nucleoBairroNome(n)} · {n.cidade}/{n.estado}
-              </option>
-            ))}
-          </select>
+            placeholder="Buscar núcleo / bairro…"
+          />
           <p className="mt-1 text-xs text-muted-foreground">
             Cadastro em{" "}
             <a className="underline" href="/nucleos">
@@ -876,11 +875,48 @@ export default function EmpreendimentosPage() {
             . Núcleo = bairro em todo o sistema.
           </p>
         </Field>
-        <Field label="Cidade">
-          <Input
+        <Field label="Cidade *">
+          <select
+            className={fieldControlClass}
             value={empForm.cidade}
-            onChange={(e) => setEmpForm({ ...empForm, cidade: e.target.value })}
-          />
+            required
+            onChange={(e) => {
+              const cidade = e.target.value;
+              const n = nucleos.find(
+                (x) => x.cidade.toLowerCase() === cidade.toLowerCase()
+              );
+              setEmpForm({
+                ...empForm,
+                cidade,
+                uf: n?.estado || empForm.uf,
+              });
+            }}
+          >
+            <option value="">Selecione a cidade…</option>
+            {Array.from(
+              new Map(
+                nucleos.map((n) => [
+                  `${n.cidade}|${n.estado}`,
+                  { cidade: n.cidade, uf: n.estado },
+                ])
+              ).values()
+            )
+              .sort((a, b) => a.cidade.localeCompare(b.cidade, "pt-BR"))
+              .map((c) => (
+                <option key={`${c.cidade}-${c.uf}`} value={c.cidade}>
+                  {c.cidade}/{c.uf}
+                </option>
+              ))}
+            {empForm.cidade &&
+            !nucleos.some(
+              (n) =>
+                n.cidade.toLowerCase() === empForm.cidade.toLowerCase()
+            ) ? (
+              <option value={empForm.cidade}>
+                {empForm.cidade}/{empForm.uf}
+              </option>
+            ) : null}
+          </select>
         </Field>
         <Field label="UF">
           <Input
@@ -990,24 +1026,26 @@ export default function EmpreendimentosPage() {
           Cartório e certidão (cartório obrigatório)
         </p>
         <Field label="Cartório cadastrado *">
-          <SearchSelect
+          <EntityPicker
+            entity="cartorios"
             value={empForm.cartorioId}
-            onChange={(id) => {
+            onChange={(id, opt) => {
               const c = state.cartorios.find((x) => x.id === id);
+              const meta = String(opt?.meta ?? "");
+              const [cidadeUf] = meta ? [meta] : [""];
+              const [cidade, uf] = cidadeUf.includes("/")
+                ? cidadeUf.split("/")
+                : ["", ""];
               setEmpForm({
                 ...empForm,
                 cartorioId: id,
-                cartorioNome: c?.nome ?? empForm.cartorioNome,
-                cartorioCidade: c?.cidade ?? empForm.cartorioCidade,
-                cartorioUf: c?.uf ?? empForm.cartorioUf,
+                cartorioNome: opt?.label ?? c?.nome ?? empForm.cartorioNome,
+                cartorioCidade: c?.cidade ?? cidade ?? empForm.cartorioCidade,
+                cartorioUf: c?.uf ?? uf ?? empForm.cartorioUf,
                 cartorioContato: c?.contato ?? empForm.cartorioContato,
               });
             }}
             placeholder="Buscar cartório (obrigatório)…"
-            options={state.cartorios.map((c) => ({
-              value: c.id,
-              label: `${c.nome} · ${c.cidade}/${c.uf}`,
-            }))}
           />
         </Field>
         {empForm.cartorioNome ? (
