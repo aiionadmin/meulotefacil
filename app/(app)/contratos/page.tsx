@@ -4,7 +4,6 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   ModuleHeader,
   KpiGrid,
@@ -13,19 +12,10 @@ import {
 import {
   DetailRow,
   DetailSheet,
-  Field,
-  FormDialog,
-  fieldControlClass,
   notify,
 } from "@/components/app/ModuleToolkit";
 import { ProcessBoard } from "@/components/kanban/ProcessBoard";
-import { SearchSelect } from "@/components/app/SearchSelect";
-import {
-  FORMAS_PAGAMENTO_VENDA,
-  labelFormaPagamentoVenda,
-  validatePermutaDescricao,
-  type FormaPagamentoVenda,
-} from "@/lib/domain/venda-pagamento";
+import { labelFormaPagamentoVenda } from "@/lib/domain/venda-pagamento";
 import { formatBRL } from "@/lib/masks/br";
 import { aReceberContratos } from "@/lib/indicators/receivables";
 import { useEmpresa } from "@/lib/empresa/context";
@@ -43,10 +33,6 @@ import {
   developmentIdsMatching,
   type GeoEmpFilterValues,
 } from "@/components/app/GeoEmpFilters";
-import { useNovoParam } from "@/lib/ui/use-novo-param";
-import { useSystemSettings } from "@/lib/store/system-settings-store";
-import { useFase1 } from "@/lib/store/fase1-store";
-import { peopleIdOptions } from "@/lib/ui/people-options";
 
 
 const STATUS_COLS = [
@@ -69,33 +55,13 @@ export default function ContratosPage() {
 }
 
 function ContratosInner() {
-  const { state, saldoDevedor, addContract, registrarOperacao } = useCarteira();
-  const { indicePadrao } = useSystemSettings();
+  const { state, saldoDevedor, registrarOperacao } = useCarteira();
   const { filterByDevelopmentEmpresa } = useEmpresa();
-  const { state: fase1 } = useFase1();
   const { openClient } = useClientCard();
   const search = useSearchParams();
   const abrirId = search.get("abrir") ?? "";
   const [selected, setSelected] = useState<Contract | null>(null);
   const [geo, setGeo] = useState<GeoEmpFilterValues>({ ...EMPTY_GEO_EMP });
-  const [open, setOpen] = useNovoParam();
-  const compradorOpts = useMemo(
-    () => peopleIdOptions(fase1.people, ["cliente", "comprador"]),
-    [fase1.people]
-  );
-  const [form, setForm] = useState({
-    developmentId: state.developments[0]?.id ?? "",
-    lotId: "",
-    compradorId: "",
-    compradorNome: "",
-    preco: 180000,
-    entrada: 20000,
-    qtdParcelas: 60,
-    valorParcela: 2500,
-    formaPagamento: "plano" as FormaPagamentoVenda,
-    permutaDescricao: "",
-  });
-
   const contracts = useMemo(() => {
     let list = filterByDevelopmentEmpresa(
       state.contracts,
@@ -132,10 +98,6 @@ function ContratosInner() {
     ]
   );
 
-  const disponiveis = state.lots.filter(
-    (l) => l.developmentId === form.developmentId && l.status === "disponivel"
-  );
-
   const ativos = contracts.filter((c) => c.status === "ativo").length;
   const aReceber = aReceberContratos(installments);
 
@@ -162,8 +124,8 @@ function ContratosInner() {
             <Button size="sm" variant="outline" asChild>
               <Link href="/vendas">Propostas</Link>
             </Button>
-            <Button size="sm" onClick={() => setOpen(true)}>
-              Nova venda
+            <Button size="sm" asChild>
+              <Link href="/vendas/nova">Nova venda</Link>
             </Button>
           </>
         }
@@ -346,171 +308,6 @@ function ContratosInner() {
         ) : null}
       </DetailSheet>
 
-      <FormDialog
-        open={open}
-        onOpenChange={setOpen}
-        title="Nova venda / contrato"
-        onSubmit={() => {
-          if (!form.lotId || !form.compradorId || !form.compradorNome) {
-            notify("Selecione lote e comprador cadastrado");
-            return;
-          }
-          const permutaErr = validatePermutaDescricao(
-            form.formaPagamento,
-            form.permutaDescricao
-          );
-          if (permutaErr) {
-            notify("Permuta", permutaErr);
-            return;
-          }
-          const isPermuta = form.formaPagamento === "permuta";
-          const ct = addContract({
-            ...form,
-            entrada: isPermuta ? 0 : form.entrada,
-            qtdParcelas: isPermuta ? 0 : form.qtdParcelas,
-            valorParcela: isPermuta ? 0 : form.valorParcela,
-            permutaDescricao: isPermuta
-              ? form.permutaDescricao.trim()
-              : undefined,
-            tipoReajuste: indicePadrao,
-          });
-          if (!ct) {
-            notify(
-              "Não foi possível criar",
-              isPermuta
-                ? "Descreva a permuta e verifique o lote"
-                : "Lote indisponível"
-            );
-            return;
-          }
-          notify("Contrato criado", ct.numero);
-          setOpen(false);
-        }}
-      >
-        <Field label="Empreendimento">
-          <SearchSelect
-            options={state.developments.map((d) => ({
-              value: d.id,
-              label: d.nome,
-              meta: d.modalidade,
-            }))}
-            value={form.developmentId}
-            onChange={(v) =>
-              setForm({ ...form, developmentId: v, lotId: "" })
-            }
-          />
-        </Field>
-        <Field label="Lote disponível *">
-          <SearchSelect
-            options={disponiveis.map((l) => ({
-              value: l.id,
-              label: `${l.quadra}/${l.lote}`,
-              meta: formatBRL(l.valor),
-            }))}
-            value={form.lotId}
-            onChange={(v) => {
-              const lot = disponiveis.find((l) => l.id === v);
-              setForm({
-                ...form,
-                lotId: v,
-                preco: lot?.valor ?? form.preco,
-              });
-            }}
-            placeholder="Buscar lote…"
-          />
-        </Field>
-        <Field label="Comprador cadastrado *">
-          <SearchSelect
-            value={form.compradorId}
-            onChange={(compradorId) => {
-              const p = compradorOpts.find((o) => o.value === compradorId);
-              setForm({
-                ...form,
-                compradorId,
-                compradorNome: p?.label ?? "",
-              });
-            }}
-            options={compradorOpts}
-            placeholder="Selecionar comprador cadastrado…"
-          />
-          {compradorOpts.length === 0 ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Cadastre em{" "}
-              <Link className="underline" href="/cadastros/clientes">
-                Clientes
-              </Link>
-            </p>
-          ) : null}
-        </Field>
-        <Field label="Forma de pagamento *">
-          <select
-            className={fieldControlClass}
-            value={form.formaPagamento}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                formaPagamento: e.target.value as FormaPagamentoVenda,
-              })
-            }
-          >
-            {FORMAS_PAGAMENTO_VENDA.map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {form.formaPagamento === "permuta" ? (
-          <Field label="Como foi a permuta *">
-            <textarea
-              className={fieldControlClass + " min-h-[80px]"}
-              value={form.permutaDescricao}
-              onChange={(e) =>
-                setForm({ ...form, permutaDescricao: e.target.value })
-              }
-              placeholder="Descreva o bem/serviço, valores e condições"
-              required
-            />
-          </Field>
-        ) : null}
-        {form.formaPagamento !== "permuta" ? (
-          <>
-            <Field label="Entrada">
-              <Input
-                type="number"
-                value={form.entrada}
-                onChange={(e) =>
-                  setForm({ ...form, entrada: Number(e.target.value) || 0 })
-                }
-              />
-            </Field>
-            <Field label="Qtd. prestações">
-              <Input
-                type="number"
-                value={form.qtdParcelas}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    qtdParcelas: Number(e.target.value) || 1,
-                  })
-                }
-              />
-            </Field>
-            <Field label="Valor da prestação">
-              <Input
-                type="number"
-                value={form.valorParcela}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    valorParcela: Number(e.target.value) || 0,
-                  })
-                }
-              />
-            </Field>
-          </>
-        ) : null}
-      </FormDialog>
     </div>
   );
 }

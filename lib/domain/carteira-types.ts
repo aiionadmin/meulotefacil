@@ -1,15 +1,18 @@
 /** Tipos Fases 2–4 — empreendimentos, contratos, recebimentos (docs/especificacao.md §6–7, §12). */
 
+/** Status único do lote (planta, listas, venda, demanda — mesma coluna). */
 export type LotStatus =
   | "advogado"
   | "caucionado"
-  | "disponivel"
+  | "disponivel" // livre
+  | "distratado"
   | "escritura"
   | "invadido"
   | "juridico"
   | "quitado"
   | "reservado"
   | "vendido";
+  // "travado" = vendaEmAndamento (overlay), não substitui status
 
 export type DevelopmentStatus =
   | "em_orcamento"
