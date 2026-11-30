@@ -14,7 +14,7 @@ import {
   notify,
 } from "@/components/app/ModuleToolkit";
 import { ProcessList } from "@/components/app/ProcessList";
-import { SearchSelect } from "@/components/app/SearchSelect";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { formatBRL } from "@/lib/masks/br";
 import { valorMedicaoItens } from "@/lib/money/orcamento";
 import { useObras } from "@/lib/store/obras-store";
@@ -98,15 +98,6 @@ export default function MedicaoObrasPage() {
   /** nodeId → % do período */
   const [pctPorItem, setPctPorItem] = useState<Record<string, number>>({});
   const [selecionados, setSelecionados] = useState<Record<string, boolean>>({});
-
-  const obraOpts = useMemo(
-    () =>
-      state.obras.map((o) => ({
-        value: o.id,
-        label: `${o.codigo} · ${o.nome}`,
-      })),
-    [state.obras]
-  );
 
   const itensObra = useMemo(() => {
     if (!form.obraId) return [];
@@ -309,14 +300,16 @@ export default function MedicaoObrasPage() {
         }}
       >
         <Field label="Obra *">
-          <SearchSelect
+          <EntityPicker
+            entity="obras"
+            finalidade="financeiro"
             value={form.obraId}
             onChange={(obraId) => {
               setForm((f) => ({ ...f, obraId }));
               resetSelecao(obraId);
             }}
-            options={obraOpts}
             placeholder="Buscar obra…"
+            createHref="/obras?novo=1&finalidade=financeiro"
           />
         </Field>
         <Field label="Período *">

@@ -95,6 +95,8 @@ export default function OrcamentosPage() {
     unidade: "un",
     quantidade: 1,
     custoUnit: 0,
+    insumoId: "" as string | undefined,
+    composicaoId: "" as string | undefined,
   });
 
   function patchForm(patch: Partial<FormState>) {
@@ -169,6 +171,8 @@ export default function OrcamentosPage() {
       unidade: "un",
       quantidade: 1,
       custoUnit: 0,
+      insumoId: undefined,
+      composicaoId: undefined,
     });
     setFormDirty(false);
   }
@@ -368,7 +372,7 @@ export default function OrcamentosPage() {
               />
             </Field>
           </div>
-          <Field label="Insumo / composição">
+          <Field label="Insumo">
             <EntityPicker
               entity="insumos"
               valueMode="label"
@@ -386,6 +390,26 @@ export default function OrcamentosPage() {
                 });
               }}
               placeholder="Buscar insumo…"
+            />
+          </Field>
+          <Field label="Ou composição">
+            <EntityPicker
+              entity="composicoes"
+              valueMode="label"
+              value=""
+              onChange={(label, opt) => {
+                const descricao =
+                  opt?.label.replace(/^[^\—]+—\s*/, "") || label;
+                patchForm({
+                  itemDescricao: descricao,
+                  itemCodigo:
+                    form.itemCodigo ||
+                    (opt?.label.split(" — ")[0] ?? form.itemCodigo),
+                  itemUnidade:
+                    (opt?.meta as string) || form.itemUnidade || "un",
+                });
+              }}
+              placeholder="Buscar composição…"
             />
           </Field>
           <Field label="Descrição">
@@ -622,6 +646,50 @@ export default function OrcamentosPage() {
                   />
                 </Field>
               </div>
+              <Field label="Insumo">
+                <EntityPicker
+                  entity="insumos"
+                  value={itemDraft.insumoId || ""}
+                  onChange={(id, opt) => {
+                    const descricao =
+                      opt?.label.replace(/^[^\—]+—\s*/, "") ||
+                      itemDraft.descricao;
+                    setItemDraft((d) => ({
+                      ...d,
+                      insumoId: id || undefined,
+                      composicaoId: undefined,
+                      descricao,
+                      codigo:
+                        d.codigo ||
+                        (opt?.label.split(" — ")[0] ?? d.codigo),
+                      unidade: (opt?.meta as string) || d.unidade || "un",
+                    }));
+                  }}
+                  placeholder="Buscar insumo…"
+                />
+              </Field>
+              <Field label="Ou composição">
+                <EntityPicker
+                  entity="composicoes"
+                  value={itemDraft.composicaoId || ""}
+                  onChange={(id, opt) => {
+                    const descricao =
+                      opt?.label.replace(/^[^\—]+—\s*/, "") ||
+                      itemDraft.descricao;
+                    setItemDraft((d) => ({
+                      ...d,
+                      composicaoId: id || undefined,
+                      insumoId: undefined,
+                      descricao,
+                      codigo:
+                        d.codigo ||
+                        (opt?.label.split(" — ")[0] ?? d.codigo),
+                      unidade: (opt?.meta as string) || d.unidade || "un",
+                    }));
+                  }}
+                  placeholder="Buscar composição…"
+                />
+              </Field>
               <Field label="Descrição do item">
                 <Input
                   value={itemDraft.descricao}
@@ -662,7 +730,7 @@ export default function OrcamentosPage() {
                     className="w-full"
                     onClick={() => {
                       if (!itemDraft.descricao.trim()) {
-                        notify("Informe a descrição do item");
+                        notify("Informe a descrição do item (via insumo/composição)");
                         return;
                       }
                       addNode({
@@ -675,6 +743,8 @@ export default function OrcamentosPage() {
                         custoUnit: itemDraft.custoUnit || 0,
                         bdiPct: editing.bdiPct,
                         ordem: editNodes.length + 1,
+                        insumoId: itemDraft.insumoId || undefined,
+                        composicaoId: itemDraft.composicaoId || undefined,
                       });
                       setItemDraft({
                         codigo: "",
@@ -682,6 +752,8 @@ export default function OrcamentosPage() {
                         unidade: "un",
                         quantidade: 1,
                         custoUnit: 0,
+                        insumoId: undefined,
+                        composicaoId: undefined,
                       });
                       notify(
                         "Item adicionado",

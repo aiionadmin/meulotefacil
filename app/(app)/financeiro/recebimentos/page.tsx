@@ -21,6 +21,7 @@ import {
   notify,
 } from "@/components/app/ModuleToolkit";
 import { ProcessBoard } from "@/components/kanban/ProcessBoard";
+import { EntityPicker } from "@/components/app/EntityPicker";
 import { SearchSelect } from "@/components/app/SearchSelect";
 import { formatBRL, formatDateBR } from "@/lib/masks/br";
 import { useFinanceiro } from "@/lib/store/financeiro-store";
@@ -75,7 +76,9 @@ export default function RecebimentosPage() {
     naturezaId: "",
     competencia: new Date().toISOString().slice(0, 7) + "-01",
     vencimento: new Date().toISOString().slice(0, 10),
-    centroLabel: "Infraestrutura Residencial Horizonte",
+    centroId: "",
+    centroLabel: "",
+    centroTipo: "obra" as "obra" | "empresa",
     contaId: "",
     valorBruto: 10000,
     impostosRetidos: 0,
@@ -358,8 +361,11 @@ export default function RecebimentosPage() {
             competencia: form.competencia,
             vencimento: form.vencimento,
             centro: {
-              tipo: "obra",
-              obraId: "obr-1",
+              tipo: form.centroTipo,
+              obraId:
+                form.centroTipo === "obra"
+                  ? form.centroId || undefined
+                  : undefined,
               label: form.centroLabel,
             },
             contaId,
@@ -383,13 +389,13 @@ export default function RecebimentosPage() {
           />
         </Field>
         <Field label="Cliente *">
-          <SearchSelect
+          <EntityPicker
+            entity="pessoas"
+            papel={["cliente", "comprador"]}
+            valueMode="label"
             value={form.cliente}
             onChange={(cliente) => patchForm({ cliente })}
-            placeholder="Buscar cliente…"
-            options={[
-              ...new Set(cart.contracts.map((c) => c.compradorNome).filter(Boolean)),
-            ].map((c) => ({ value: c as string, label: c as string }))}
+            placeholder="Buscar cliente cadastrado…"
           />
         </Field>
         <Field label="Natureza *">
@@ -404,41 +410,27 @@ export default function RecebimentosPage() {
           />
         </Field>
         <Field label="Conta *">
-          <SearchSelect
+          <EntityPicker
+            entity="contas_bancarias"
             value={form.contaId || state.contas[0]?.id || ""}
             onChange={(contaId) => patchForm({ contaId })}
             placeholder="Buscar conta…"
-            options={state.contas
-              .filter((c) => c.ativa)
-              .map((c) => ({
-                value: c.id,
-                label: c.nome,
-                meta: c.banco,
-              }))}
           />
         </Field>
         <Field label="Centro de custo *">
-          <SearchSelect
-            value={form.centroLabel}
-            onChange={(centroLabel) => patchForm({ centroLabel })}
-            placeholder="Buscar centro…"
-            options={[
-              {
-                value: "Infraestrutura Residencial Horizonte",
-                label: "Infraestrutura Residencial Horizonte",
-                meta: "Obra",
-              },
-              {
-                value: "Meu Lote Fácil",
-                label: "Meu Lote Fácil",
-                meta: "Empresa",
-              },
-              ...cart.developments.map((d) => ({
-                value: d.nome,
-                label: d.nome,
-                meta: "Empreendimento",
-              })),
-            ]}
+          <EntityPicker
+            entity="centros_custo"
+            value={form.centroId}
+            onChange={(id, opt) => {
+              const tipo =
+                opt?.data?.tipo === "empresa" ? "empresa" : "obra";
+              patchForm({
+                centroId: id,
+                centroLabel: opt?.label ?? "",
+                centroTipo: tipo,
+              });
+            }}
+            placeholder="Selecionar obra ou empresa…"
           />
         </Field>
         <div className="grid grid-cols-2 gap-2">

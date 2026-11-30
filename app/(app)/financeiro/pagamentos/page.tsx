@@ -908,25 +908,24 @@ export default function PagamentosPage() {
                     {r.empresa ? (
                       <Input value="Empresa" disabled />
                     ) : (
-                      <SearchSelect
+                      <EntityPicker
+                        entity="obras"
+                        finalidade="financeiro"
                         value={r.obraId}
-                        onChange={(obraId) => {
-                          const o = obrasVisiveis.find(
-                            (x) => x.id === obraId
-                          );
+                        onChange={(obraId, opt) => {
                           const next = [...form.rateios];
                           next[idx] = {
                             ...r,
                             obraId,
-                            label: o?.nome ?? "",
+                            label:
+                              opt?.label.replace(/^[^\—]+—\s*/, "") ||
+                              obrasVisiveis.find((x) => x.id === obraId)
+                                ?.nome ||
+                              "",
                           };
                           patchForm({ rateios: next });
                         }}
                         placeholder="Obra…"
-                        options={obrasVisiveis.map((o) => ({
-                          value: o.id,
-                          label: o.nome,
-                        }))}
                       />
                     )}
                   </Field>

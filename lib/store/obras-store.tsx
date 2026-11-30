@@ -31,6 +31,12 @@ import { saveSnapshot } from "@/lib/persist/snapshots";
 import { DEMO_ORG_ID } from "@/lib/persist/store-keys";
 import { isDemoToolsAllowed } from "@/lib/runtime/demo-mode";
 import {
+  bumpObras,
+  softDeleteObra,
+  upsertMedicao,
+  upsertRdo,
+} from "@/lib/cadastros/obras-ops";
+import {
   newCadastroId,
   upsertComposicao,
   upsertInsumo,
@@ -287,6 +293,8 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
           obras: [nova, ...s.obras],
           nodes: [...nodes, ...s.nodes],
         }));
+        void dualWriteObra(nova);
+        for (const n of nodes) void dualWriteOrcamentoNode(n);
         return nova;
       },
       softRemoveObra: (id) => {
@@ -294,7 +302,9 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
           ...s,
           obras: s.obras.filter((o) => o.id !== id),
           nodes: s.nodes.filter((n) => n.obraId !== id),
+          rdos: s.rdos.filter((r) => r.obraId !== id),
         }));
+        void softDeleteObra(id);
       },
       addNode: (data) => {
         const orcado =
@@ -368,11 +378,17 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
         );
         if (!valid.length) return false;
         const obraIds = new Set<string>();
+        let firstObraId = "";
+        let valorTotal = 0;
+        let fisicoMedio = 0;
         setState((s) => {
           const nodes = s.nodes.map((n) => {
             const hit = valid.find((i) => i.nodeId === n.id);
             if (!hit || n.kind !== "item") return n;
             obraIds.add(n.obraId);
+            if (!firstObraId) firstObraId = n.obraId;
+            valorTotal += Math.max(0, hit.valorMedido);
+            fisicoMedio += Math.max(0, hit.pctPeriodo);
             const next: OrcamentoNode = {
               ...n,
               realizado:
@@ -393,6 +409,22 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
         queueMicrotask(() => {
           for (const oid of obraIds) recomputeObraTotais(oid);
         });
+        if (firstObraId) {
+          const medId = uid("med");
+          void upsertMedicao({
+            id: medId,
+            obraId: firstObraId,
+            tipo: "obra",
+            valor: Math.round(valorTotal * 100) / 100,
+            fisicoPct:
+              valid.length === 0
+                ? 0
+                : Math.round((fisicoMedio / valid.length) * 100) / 100,
+            status: "em_elaboracao",
+            competencia: todayIso().slice(0, 7) + "-01",
+          });
+        }
+        bumpObras();
         return true;
       },
       recomputeObraTotais,
@@ -442,6 +474,7 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
           efetivoTotal: 0,
         };
         setState((s) => ({ ...s, rdos: [rdo, ...s.rdos] }));
+        void upsertRdo(rdo);
         return rdo;
       },
       copyRdoFromPrevious: (obraId, data) => {
@@ -473,6 +506,7 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
           efetivoTotal: prev.efetivoTotal,
         };
         setState((s) => ({ ...s, rdos: [rdo, ...s.rdos] }));
+        void upsertRdo(rdo);
         return rdo;
       },
       updateRdoStatus: (id, status, motivo) => {
@@ -481,6 +515,13 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
         if (rdo.status === "aprovado" && status !== "aprovado") return false;
         if (status === "devolvido" && !motivo?.trim()) return false;
 
+        const updated: Rdo = {
+          ...rdo,
+          status,
+          motivoDevolucao:
+            status === "devolvido" ? motivo : rdo.motivoDevolucao,
+        };
+
         setState((s) => {
           let nodes = s.nodes;
           let obras = s.obras;
@@ -488,14 +529,15 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
           if (status === "aprovado") {
             for (const at of rdo.atividades) {
               if (!at.nodeId) continue;
-              nodes = nodes.map((n) =>
-                n.id === at.nodeId
-                  ? {
-                      ...n,
-                      fisicoPct: Math.max(n.fisicoPct, at.fisicoAcumulado),
-                    }
-                  : n
-              );
+              nodes = nodes.map((n) => {
+                if (n.id !== at.nodeId) return n;
+                const next = {
+                  ...n,
+                  fisicoPct: Math.max(n.fisicoPct, at.fisicoAcumulado),
+                };
+                void dualWriteOrcamentoNode(next);
+                return next;
+              });
             }
             const itens = nodes.filter(
               (n) => n.obraId === rdo.obraId && n.kind === "item"
@@ -508,9 +550,12 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
                       itens.length) *
                       100
                   ) / 100;
-            obras = obras.map((o) =>
-              o.id === rdo.obraId ? { ...o, fisicoPct: fisico } : o
-            );
+            obras = obras.map((o) => {
+              if (o.id !== rdo.obraId) return o;
+              const next = { ...o, fisicoPct: fisico };
+              void dualWriteObra(next);
+              return next;
+            });
             // D22 — alimenta Curva S
             const obra = obras.find((o) => o.id === rdo.obraId);
             if (obra) {
@@ -538,18 +583,10 @@ export function ObrasStoreProvider({ children }: { children: ReactNode }) {
             nodes,
             obras,
             curvaS,
-            rdos: s.rdos.map((r) =>
-              r.id === id
-                ? {
-                    ...r,
-                    status,
-                    motivoDevolucao:
-                      status === "devolvido" ? motivo : r.motivoDevolucao,
-                  }
-                : r
-            ),
+            rdos: s.rdos.map((r) => (r.id === id ? updated : r)),
           };
         });
+        void upsertRdo(updated);
         return true;
       },
       setRelatorioGerencialStatus: (id, status) => {
