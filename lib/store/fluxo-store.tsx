@@ -26,9 +26,18 @@ import { useStorePersist } from "@/lib/persist/use-store-persist";
 import { saveSnapshot } from "@/lib/persist/snapshots";
 import { DEMO_ORG_ID } from "@/lib/persist/store-keys";
 import { isDemoToolsAllowed } from "@/lib/runtime/demo-mode";
+import { loadFluxoFromTables } from "@/lib/cadastros/load";
+import {
+  newCadastroId,
+} from "@/lib/cadastros/repo";
+import {
+  softDeleteLead,
+  upsertLead,
+  upsertProposal,
+} from "@/lib/cadastros/venda";
 
 function uid(prefix: string) {
-  return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
+  return newCadastroId() || `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
 function nowLabel() {
@@ -180,6 +189,7 @@ export function FluxoStoreProvider({ children }: { children: ReactNode }) {
     state,
     setState,
     seed: unifiedFluxoSeed,
+    loadTables: loadFluxoFromTables,
   });
 
   const api = useMemo<FluxoApi>(
@@ -205,6 +215,7 @@ export function FluxoStoreProvider({ children }: { children: ReactNode }) {
           classificacao: scored.classificacao,
         };
         setState((s) => ({ ...s, leads: [lead, ...s.leads] }));
+        void upsertLead(lead);
         return lead;
       },
       updateLead: (id, patch) => {
@@ -228,6 +239,7 @@ export function FluxoStoreProvider({ children }: { children: ReactNode }) {
           ...s,
           leads: s.leads.map((l) => (l.id === id ? next : l)),
         }));
+        void upsertLead(next);
         return next;
       },
       removeLead: (id) => {
@@ -251,6 +263,7 @@ export function FluxoStoreProvider({ children }: { children: ReactNode }) {
             p.leadId === id ? { ...p, leadId: undefined } : p
           ),
         }));
+        void softDeleteLead(id);
         return { ok: true };
       },
       moveLead: (id, para, opts) => {
@@ -289,6 +302,15 @@ export function FluxoStoreProvider({ children }: { children: ReactNode }) {
             ...s.cardMoves,
           ].slice(0, 80),
         }));
+        void upsertLead({
+          ...lead,
+          etapa: para,
+          ultimoContato: todayIso(),
+          etapaDesde: nowIso(),
+          motivoPerda: FINAIS.has(para)
+            ? opts?.motivo ?? lead.motivoPerda
+            : lead.motivoPerda,
+        });
         return true;
       },
       marcarFinal: (id, etapa, motivo) => {
@@ -324,6 +346,13 @@ export function FluxoStoreProvider({ children }: { children: ReactNode }) {
             ...s.cardMoves,
           ].slice(0, 80),
         }));
+        void upsertLead({
+          ...lead,
+          etapa,
+          motivoPerda: motivo,
+          ultimoContato: todayIso(),
+          etapaDesde: nowIso(),
+        });
         return true;
       },
       marcarPerdido: (id, motivo) => {
@@ -359,6 +388,13 @@ export function FluxoStoreProvider({ children }: { children: ReactNode }) {
             ...s.cardMoves,
           ].slice(0, 80),
         }));
+        void upsertLead({
+          ...lead,
+          etapa: "perdido",
+          motivoPerda: motivo,
+          ultimoContato: todayIso(),
+          etapaDesde: nowIso(),
+        });
       },
       addProposal: (data) => {
         const p: Proposal = { ...data, id: uid("pr"), status: "aberta" };
@@ -398,6 +434,17 @@ export function FluxoStoreProvider({ children }: { children: ReactNode }) {
             cardMoves: moves,
           };
         });
+        void upsertProposal(p);
+        if (data.leadId) {
+          const lead = state.leads.find((l) => l.id === data.leadId);
+          if (lead) {
+            void upsertLead({
+              ...lead,
+              etapa: "proposta_reserva",
+              etapaDesde: nowIso(),
+            });
+          }
+        }
         return p;
       },
       updateProposal: (id, patch) => {
@@ -414,6 +461,7 @@ export function FluxoStoreProvider({ children }: { children: ReactNode }) {
             proposals: s.proposals.map((x) => (x.id === id ? updated! : x)),
           };
         });
+        if (updated) void upsertProposal(updated);
         return updated;
       },
       removeProposal: (id) => {
@@ -471,7 +519,21 @@ export function FluxoStoreProvider({ children }: { children: ReactNode }) {
               : s.cardMoves,
           };
         });
-        return converted;
+        const done = converted as Proposal | null;
+        if (done) {
+          void upsertProposal(done);
+          if (done.leadId) {
+            const lead = state.leads.find((l) => l.id === done.leadId);
+            if (lead) {
+              void upsertLead({
+                ...lead,
+                etapa: "contrato",
+                etapaDesde: nowIso(),
+              });
+            }
+          }
+        }
+        return done;
       },
       registrarContato: (caseId, canal, resultado) => {
         setState((s) => ({

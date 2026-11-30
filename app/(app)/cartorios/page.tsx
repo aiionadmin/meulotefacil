@@ -304,11 +304,13 @@ export default function CartoriosPage() {
             value={escForm.contractId || state.contracts[0]?.id || ""}
             onChange={(contractId) => setEscForm({ ...escForm, contractId })}
             placeholder="Buscar contrato…"
-            options={state.contracts.map((c) => ({
-              value: c.id,
-              label: c.numero,
-              meta: c.compradorNome,
-            }))}
+            options={state.contracts
+              .filter((c) => c.status === "ativo" || c.status === "renegociado")
+              .map((c) => ({
+                value: c.id,
+                label: c.numero,
+                meta: c.compradorNome,
+              }))}
           />
         </Field>
         <Field label="Cartório *">

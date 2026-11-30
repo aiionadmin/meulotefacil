@@ -169,8 +169,15 @@ export default function NovaVendaPage() {
       notify("Selecione ao menos um lote");
       return;
     }
-    if (step === 1 && !compradorNome.trim()) {
-      notify("Informe o comprador");
+    if (step === 1 && (!compradorId || !compradorNome.trim())) {
+      notify("Selecione o comprador cadastrado");
+      return;
+    }
+    if (step === 5 && comissaoPct > 0 && !corretor.trim()) {
+      notify(
+        "Corretor obrigatório",
+        "Informe o corretor quando houver comissão"
+      );
       return;
     }
     if (step === 4) {
@@ -221,6 +228,19 @@ export default function NovaVendaPage() {
       notify("Selecione ao menos um lote");
       return;
     }
+    if (!compradorId) {
+      notify("Selecione o comprador cadastrado");
+      setStep(1);
+      return;
+    }
+    if (comissaoPct > 0 && !corretor.trim()) {
+      notify(
+        "Corretor obrigatório",
+        "Informe o corretor quando houver comissão"
+      );
+      setStep(5);
+      return;
+    }
     const isPermuta = formaPagamento === "permuta";
     const prestacoes = isPermuta ? 0 : plan?.prestacoes ?? 0;
     const entrada = isPermuta
@@ -237,6 +257,7 @@ export default function NovaVendaPage() {
       const ct = addContract({
         developmentId,
         lotId: lot.id,
+        compradorId,
         compradorNome:
           promitentes.length > 0
             ? `${compradorNome} (+${promitentes.length})`

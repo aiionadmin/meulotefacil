@@ -444,10 +444,12 @@ export default function ReajustesPage() {
             value={opForm.contractId}
             onChange={(contractId) => setOpForm({ ...opForm, contractId })}
             placeholder="Buscar contrato…"
-            options={state.contracts.map((c) => ({
-              value: c.id,
-              label: `${c.numero} · ${c.compradorNome}`,
-            }))}
+            options={state.contracts
+              .filter((c) => c.status === "ativo" || c.status === "renegociado")
+              .map((c) => ({
+                value: c.id,
+                label: `${c.numero} · ${c.compradorNome}`,
+              }))}
           />
         </Field>
         <Field label="Tipo">

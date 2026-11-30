@@ -12,10 +12,13 @@ import {
 import {
   DetailRow,
   DetailSheet,
+  Field,
   FilterBar,
+  FormDialog,
   notify,
 } from "@/components/app/ModuleToolkit";
 import { ProcessBoard } from "@/components/kanban/ProcessBoard";
+import { SearchSelect } from "@/components/app/SearchSelect";
 import {
   EMPTY_GEO_EMP,
   GeoEmpFilters,
@@ -28,12 +31,14 @@ import { parseCnab400Retorno } from "@/lib/cnab/retorno";
 import { useServerPage } from "@/lib/ui/use-server-page";
 import { useCarteira } from "@/lib/store/carteira-store";
 import { useEmpresa } from "@/lib/empresa/context";
+import { useNovoParam } from "@/lib/ui/use-novo-param";
 import type { BankSlip } from "@/lib/domain/carteira-types";
 
 export default function BoletosPage() {
   const {
     state,
     gerarBoletosMes,
+    emitirBoletoParcela,
     gerarRemessa,
     processarRetorno,
     cancelarBoletosPorIds,
@@ -42,6 +47,31 @@ export default function BoletosPage() {
   const [q, setQ] = useState("");
   const [geo, setGeo] = useState<GeoEmpFilterValues>(EMPTY_GEO_EMP);
   const [selected, setSelected] = useState<BankSlip | null>(null);
+  const [openNovo, setOpenNovo] = useNovoParam();
+  const [bolForm, setBolForm] = useState({
+    contractId: "",
+    installmentId: "",
+  });
+  const ativos = useMemo(
+    () =>
+      state.contracts.filter(
+        (c) =>
+          (c.status === "ativo" || c.status === "renegociado") && c.emiteBoleto
+      ),
+    [state.contracts]
+  );
+  const parcelasDisponiveis = useMemo(() => {
+    const cid = bolForm.contractId || ativos[0]?.id;
+    if (!cid) return [];
+    return state.installments.filter(
+      (p) =>
+        p.contractId === cid &&
+        (p.status === "em_aberto" || p.status === "vencida") &&
+        !state.bankSlips.some(
+          (b) => b.installmentId === p.id && b.status !== "cancelado"
+        )
+    );
+  }, [bolForm.contractId, ativos, state.installments, state.bankSlips]);
   const novoRan = useRef(false);
   useEffect(() => {
     if (novoRan.current) return;
@@ -53,12 +83,8 @@ export default function BoletosPage() {
       return;
     }
     novoRan.current = true;
-    const n = gerarBoletosMes();
-    notify(
-      n ? "Boletos gerados" : "Nada a gerar",
-      n ? `${n} título(s)` : "Já emitidos ou travados"
-    );
-  }, [gerarBoletosMes]);
+    setOpenNovo(true);
+  }, [setOpenNovo]);
   const server = useServerPage({
     url: "/api/list/boletos",
     page: 1,
@@ -145,14 +171,27 @@ export default function BoletosPage() {
             <Button
               size="sm"
               onClick={() => {
+                setBolForm({
+                  contractId: ativos[0]?.id ?? "",
+                  installmentId: "",
+                });
+                setOpenNovo(true);
+              }}
+            >
+              Novo boleto
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
                 const n = gerarBoletosMes();
                 notify(
-                  n ? "Boletos gerados" : "Nada a gerar",
+                  n ? "Boletos gerados (lote)" : "Nada a gerar",
                   n ? `${n} título(s)` : "Já emitidos ou travados"
                 );
               }}
             >
-              Novo boleto
+              Gerar mês
             </Button>
             <Button
               size="sm"
@@ -353,6 +392,67 @@ export default function BoletosPage() {
           </div>
         ) : null}
       </DetailSheet>
+
+      <FormDialog
+        open={openNovo}
+        onOpenChange={setOpenNovo}
+        title="Novo boleto"
+        onSubmit={() => {
+          const installmentId =
+            bolForm.installmentId || parcelasDisponiveis[0]?.id || "";
+          if (!bolForm.contractId && !ativos[0]?.id) {
+            notify("Selecione um contrato ativo");
+            return;
+          }
+          if (!installmentId) {
+            notify("Selecione uma parcela em aberto");
+            return;
+          }
+          const slip = emitirBoletoParcela(installmentId);
+          if (!slip) {
+            notify(
+              "Não foi possível emitir",
+              "Parcela já tem boleto ou contrato sem emissão"
+            );
+            return;
+          }
+          notify("Boleto gerado", slip.nossoNumero);
+          setOpenNovo(false);
+          setBolForm({ contractId: "", installmentId: "" });
+        }}
+      >
+        <Field label="Contrato *">
+          <SearchSelect
+            value={bolForm.contractId || ativos[0]?.id || ""}
+            onChange={(contractId) =>
+              setBolForm({ contractId, installmentId: "" })
+            }
+            placeholder="Buscar contrato ativo…"
+            options={ativos.map((c) => ({
+              value: c.id,
+              label: `${c.numero} · ${c.compradorNome}`,
+              meta: c.empNome,
+            }))}
+          />
+        </Field>
+        <Field label="Parcela *">
+          <SearchSelect
+            value={bolForm.installmentId || parcelasDisponiveis[0]?.id || ""}
+            onChange={(installmentId) =>
+              setBolForm((f) => ({ ...f, installmentId }))
+            }
+            placeholder="Buscar parcela sem boleto…"
+            options={parcelasDisponiveis.map((p) => ({
+              value: p.id,
+              label: `${p.tipo} ${p.n}`,
+              meta: `${formatBRL(p.valor)} · ${formatDateBR(p.vencimento)}`,
+            }))}
+          />
+        </Field>
+        <p className="text-xs text-muted-foreground">
+          Conta bancária do empreendimento entra na remessa CNAB após gerar.
+        </p>
+      </FormDialog>
     </div>
   );
 }
